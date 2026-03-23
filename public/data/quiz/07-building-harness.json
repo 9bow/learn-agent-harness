@@ -3,13 +3,13 @@
     "id": "q1",
     "question": "4계층 Agent Harness 아키텍처에서 가장 외곽(최상위) 레이어는?",
     "options": [
-      "Agent Core",
-      "Tool Registry",
-      "Persistence Layer",
-      "Context Manager"
+      "Agent Core Layer",
+      "Tool & Context Layer",
+      "Entry & UI Layer",
+      "Persistence Layer"
     ],
     "answer": 2,
-    "explanation": "4계층 아키텍처는 안쪽부터 Agent Core → Tool Registry → Context Manager → Persistence Layer 순으로 구성됩니다. Persistence Layer가 외부 상태와 저장소를 담당하는 최상위 레이어입니다."
+    "explanation": "4계층 아키텍처는 위에서부터 Entry & UI Layer → Agent Core Layer → Tool & Context Layer → Persistence Layer 순으로 구성됩니다. Entry & UI Layer가 부트스트랩과 사용자 입출력을 담당하는 최상위 레이어입니다."
   },
   {
     "id": "q2",

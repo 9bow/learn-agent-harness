@@ -61,15 +61,15 @@
   },
   {
     "id": "q6",
-    "question": "MCP 서버가 클라이언트(AI 어시스턴트)에게 제공할 수 있는 3가지 기능 유형은?",
+    "question": "MCP의 네 가지 프리미티브(Primitive)로 올바른 것은?",
     "options": [
-      "Read, Write, Execute",
-      "Tools, Resources, Prompts",
-      "Create, Update, Delete",
-      "Input, Process, Output"
+      "Read, Write, Execute, Delete",
+      "Tools, Resources, Prompts, Sampling",
+      "Create, Update, Delete, Query",
+      "Input, Process, Output, Feedback"
     ],
     "answer": 1,
-    "explanation": "MCP 서버는 Tools(실행 가능한 함수), Resources(읽기 가능한 데이터), Prompts(재사용 가능한 프롬프트 템플릿)를 클라이언트에게 제공합니다."
+    "explanation": "MCP는 Tools(실행 가능한 함수), Resources(읽기 가능한 데이터), Prompts(재사용 가능한 프롬프트 템플릿), Sampling(서버가 클라이언트를 통해 LLM 추론을 요청)의 네 가지 프리미티브를 제공합니다."
   },
   {
     "id": "q7",

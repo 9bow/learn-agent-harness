@@ -53,11 +53,11 @@
     "options": [
       "동기 모드와 비동기 모드",
       "로컬 모드와 클라우드 모드",
-      "자동 실행 모드와 인간 승인 모드",
+      "Plan Mode(읽기 전용)와 Normal Mode(전체 접근)",
       "탐색 모드와 실행 모드"
     ],
     "answer": 2,
-    "explanation": "Dual-Mode는 에이전트가 자율적으로 실행하는 자동 모드와 주요 결정 시 인간의 승인을 받는 Human-in-the-Loop 모드를 전환하며 동작합니다."
+    "explanation": "Dual-Mode는 에이전트 상태를 Plan Mode(읽기 전용, 정보 수집과 계획 수립)와 Normal Mode(전체 접근, 실제 변경 수행)로 명시적으로 분리합니다. Plan Mode에서는 write_file, run_command 등이 차단됩니다."
   },
   {
     "id": "q6",
