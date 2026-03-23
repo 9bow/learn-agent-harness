@@ -5,7 +5,7 @@ import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  site: 'https://reserve85.github.io',
+  site: 'https://9bow.github.io',
   base: '/learn-agent-harness',
   integrations: [
     starlight({
