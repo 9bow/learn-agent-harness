@@ -1,0 +1,198 @@
+---
+title: Tool 등록·발견·실행 아키텍처
+description: 도구 레지스트리 패턴, 9-pass 퍼지 매칭, 셸 실행 6단계 처리 파이프라인을 설계하고 구현합니다.
+sidebar:
+  order: 1
+learning_objectives:
+  - 도구 레지스트리 패턴의 세 가지 관심사 분리(정의·스키마·디스패치)를 설명할 수 있다
+  - 9-pass 퍼지 매칭이 LLM 생성 코드의 오류를 허용하는 원리를 이해한다
+  - 셸 실행의 6단계 처리 파이프라인을 순서대로 나열할 수 있다
+estimated_minutes: 30
+references:
+  - title: "Anthropic - Tool Use Documentation"
+    url: https://docs.anthropic.com/en/docs/build-with-claude/tool-use
+  - title: "OpenAI - Function Calling Guide"
+    url: https://platform.openai.com/docs/guides/function-calling
+  - title: "Manus - Evolution of Context Engineering"
+    url: https://manus.im/blog/Context-Engineering-for-Agents
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 도구 시스템의 세 가지 관심사
+
+에이전트가 도구를 사용하려면 세 단계가 필요합니다. **어떤 도구가 있는지 알고**, **어떻게 호출하는지 알고**, **실제로 실행**해야 합니다. 이 세 관심사를 하나의 클래스에 넣으면 테스트가 어렵고, 도구 추가 시 많은 코드가 변경됩니다.
+
+**레지스트리 패턴**은 이를 명확히 분리합니다.
+
+```
+┌────────────────────────────────────────────────┐
+│              Tool Registry                      │
+│                                                 │
+│  ① Definition Layer  → 도구 메타데이터, 설명    │
+│  ② Schema Layer      → JSON Schema (LLM 호출용) │
+│  ③ Dispatch Layer    → 실제 실행 + 권한 검사    │
+└────────────────────────────────────────────────┘
+```
+
+## 도구 레지스트리 구현
+
+```typescript
+interface ToolDefinition {
+  name: string;
+  description: string;
+  parameters: JsonSchema;
+  requiresApproval: boolean;
+  category: 'read' | 'write' | 'execute' | 'network';
+}
+
+type ToolHandler = (params: Record<string, unknown>) => Promise<unknown>;
+
+class ToolRegistry {
+  private definitions = new Map<string, ToolDefinition>();
+  private handlers = new Map<string, ToolHandler>();
+
+  // ① 도구 등록 (정의 + 핸들러 분리)
+  register(def: ToolDefinition, handler: ToolHandler): void {
+    this.definitions.set(def.name, def);
+    this.handlers.set(def.name, handler);
+  }
+
+  // ② LLM에게 제공할 스키마 생성
+  toOpenAISchema(): OpenAITool[] {
+    return Array.from(this.definitions.values()).map((def) => ({
+      type: 'function',
+      function: {
+        name: def.name,
+        description: def.description,
+        parameters: def.parameters,
+      },
+    }));
+  }
+
+  // ③ 실행 + 권한 검사
+  async dispatch(
+    name: string,
+    params: Record<string, unknown>,
+    approvalCallback?: (def: ToolDefinition) => Promise<boolean>
+  ): Promise<unknown> {
+    const def = this.definitions.get(name);
+    const handler = this.handlers.get(name);
+
+    if (!def || !handler) {
+      throw new Error(`Unknown tool: ${name}`);
+    }
+
+    if (def.requiresApproval && approvalCallback) {
+      const approved = await approvalCallback(def);
+      if (!approved) throw new Error(`Tool ${name} not approved`);
+    }
+
+    return handler(params);
+  }
+}
+```
+
+## 9-pass 퍼지 매칭
+
+LLM이 파일 편집 도구를 호출할 때, 정확한 라인 번호나 문자열을 항상 올바르게 지정하지는 않습니다. OpenDev에서 개발한 **9-pass 퍼지 매칭**은 근사적으로 일치하는 파일 영역을 찾아 편집을 허용합니다.
+
+9단계는 정확도가 높은 것부터 낮은 순서로 시도됩니다.
+
+| Pass | 매칭 전략 | 설명 |
+|------|---------|------|
+| 1 | 완전 일치 | 정확히 동일한 문자열 |
+| 2 | 공백 정규화 후 일치 | 들여쓰기 차이 허용 |
+| 3 | 첫 줄/마지막 줄 앵커 | 앞뒤 줄로 위치 특정 |
+| 4 | 라인 번호 힌트 | 제공된 번호 근처 탐색 |
+| 5 | Levenshtein 유사도 | 편집 거리 기반 |
+| 6 | 토큰 겹침 | 단어 집합 유사도 |
+| 7 | 의미적 임베딩 | 의미 유사도 |
+| 8 | 구조적 패턴 | AST 기반 유사 구조 |
+| 9 | 최선 추측 | 앞선 pass 실패 시 최고 점수 후보 |
+
+```typescript
+async function fuzzyFind(
+  fileContent: string,
+  searchString: string,
+  hintLineNumber?: number
+): Promise<{ start: number; end: number; confidence: number }> {
+  // Pass 1: 완전 일치
+  const exactIdx = fileContent.indexOf(searchString);
+  if (exactIdx !== -1) {
+    return { start: exactIdx, end: exactIdx + searchString.length, confidence: 1.0 };
+  }
+
+  // Pass 2: 공백 정규화
+  const normalizedFile = normalizeWhitespace(fileContent);
+  const normalizedSearch = normalizeWhitespace(searchString);
+  const normIdx = normalizedFile.indexOf(normalizedSearch);
+  if (normIdx !== -1) {
+    return { start: mapNormalizedIndex(normIdx, fileContent), end: ..., confidence: 0.95 };
+  }
+
+  // Pass 3~9: 점진적으로 느슨한 매칭 시도...
+  return bestGuessMatch(fileContent, searchString, hintLineNumber);
+}
+```
+
+<Aside type="note" title="퍼지 매칭의 트레이드오프">
+  Pass 번호가 높을수록 잘못된 위치에 편집이 적용될 위험이 있습니다. 신뢰도(confidence) 임계값을 설정하여 0.7 미만이면 사용자 확인을 요청하는 안전장치를 추가합니다.
+</Aside>
+
+## 셸 실행 6단계 파이프라인
+
+에이전트가 셸 명령을 실행할 때는 단순히 `exec(command)`를 호출하지 않습니다. 보안과 안정성을 위한 6단계 파이프라인을 거칩니다.
+
+```
+┌──────────────────────────────────────────────────┐
+│  1단계: 환경 검증    → 허용된 디렉토리, 권한 확인  │
+│  2단계: 명령 인터셉트 → 위험 패턴 차단 (rm -rf 등) │
+│  3단계: 실행         → 프로세스 생성, 타임아웃 설정 │
+│  4단계: 출력 수집    → stdout/stderr 버퍼링        │
+│  5단계: 의존성 자동설치 → import 오류 감지 → pip/npm │
+│  6단계: 프로세스 추적 → PID 등록, 종료 모니터링    │
+└──────────────────────────────────────────────────┘
+```
+
+```typescript
+async function executeShell(command: string): Promise<ShellResult> {
+  // 1단계: 환경 검증
+  validateWorkingDirectory(process.cwd());
+
+  // 2단계: 명령 인터셉트
+  const interceptResult = interceptDangerousCommands(command);
+  if (interceptResult.blocked) {
+    throw new Error(`Command blocked: ${interceptResult.reason}`);
+  }
+
+  // 3단계: 실행
+  const proc = spawn('bash', ['-c', command], {
+    timeout: 30_000,
+    cwd: process.cwd(),
+  });
+
+  // 4단계: 출력 수집
+  const { stdout, stderr, exitCode } = await collectOutput(proc);
+
+  // 5단계: 의존성 자동 설치
+  if (isMissingDependencyError(stderr)) {
+    const pkg = extractMissingPackage(stderr);
+    await autoInstall(pkg);
+    return executeShell(command); // 재시도
+  }
+
+  // 6단계: 프로세스 추적 종료
+  processTracker.deregister(proc.pid);
+
+  return { stdout, stderr, exitCode };
+}
+```
+
+<Aside type="tip" title="위험 명령 차단 목록">
+  인터셉트해야 할 위험 패턴 예시: `rm -rf /`, `sudo`, `chmod 777`, `curl ... | bash`, `eval`, 네트워크 설정 변경 명령 등. 에이전트가 실수로 시스템을 손상시키는 것을 방지합니다.
+</Aside>
+
+## 요약
+
+도구 아키텍처는 정의·스키마·디스패치를 분리한 레지스트리 패턴으로 구현합니다. LLM의 근사적인 파일 위치 지정을 처리하는 9-pass 퍼지 매칭과, 보안과 안정성을 보장하는 6단계 셸 실행 파이프라인이 실용적인 도구 시스템의 핵심입니다.

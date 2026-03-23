@@ -1,0 +1,122 @@
+[
+  {
+    "id": "q1",
+    "question": "Agent Harness의 정의로 가장 적절한 것은?",
+    "options": [
+      "AI 모델 자체의 가중치와 파라미터 집합",
+      "AI 에이전트의 행동을 제약하고 정보를 제공하며 결과를 검증하는 에이전트 주변 인프라 전체",
+      "에이전트가 사용하는 API 호출 라이브러리",
+      "프롬프트 템플릿을 저장하는 데이터베이스"
+    ],
+    "answer": 1,
+    "explanation": "Agent Harness는 AI 에이전트를 둘러싼 인프라 전체를 의미합니다. Context 제공, Tool 시스템, 실행 루프, 검증 레이어, 피드백 메커니즘을 모두 포함합니다."
+  },
+  {
+    "id": "q2",
+    "question": "마구(馬具) 비유에서 AI 모델, Harness, 엔지니어에 각각 대응하는 요소가 올바르게 짝지어진 것은?",
+    "options": [
+      "모델=기수, Harness=말, 엔지니어=마구",
+      "모델=마구, Harness=기수, 엔지니어=말",
+      "모델=말, Harness=마구, 엔지니어=기수",
+      "모델=말, Harness=기수, 엔지니어=마구"
+    ],
+    "answer": 2,
+    "explanation": "AI 모델은 강력하지만 예측 불가능한 말, Harness는 재갈·고삐·안장 같은 마구(제약과 가드레일), 엔지니어는 방향을 제시하는 기수에 해당합니다."
+  },
+  {
+    "id": "q3",
+    "question": "동일한 Claude 모델에서 하네스 적용 전후 성공률 차이로 언급된 수치는?",
+    "options": [
+      "12%p",
+      "24%p",
+      "36%p",
+      "48%p"
+    ],
+    "answer": 2,
+    "explanation": "하네스 없이 실행 시 42%, 하네스 적용 후 78%로 36%p의 차이가 발생합니다. 이는 모델 업그레이드보다 하네스 개선이 더 효과적일 수 있음을 보여줍니다."
+  },
+  {
+    "id": "q4",
+    "question": "Agent Harness의 3가지 핵심 축(Three Pillars)에 해당하지 않는 것은?",
+    "options": [
+      "Context Engineering",
+      "Tool System",
+      "Model Fine-tuning",
+      "Execution Loop"
+    ],
+    "answer": 2,
+    "explanation": "Agent Harness의 핵심 축은 Context Engineering, Tool System, Execution Loop입니다. Model Fine-tuning은 모델 자체를 변경하는 것으로 하네스의 영역이 아닙니다."
+  },
+  {
+    "id": "q5",
+    "question": "OpenAI 내부 팀이 1M+ LOC를 달성한 팀 규모와 기간은?",
+    "options": [
+      "10명, 1개월",
+      "3명, 5개월",
+      "5명, 3개월",
+      "20명, 2개월"
+    ],
+    "answer": 1,
+    "explanation": "OpenAI 내부 팀은 단 3명의 엔지니어로 5개월 만에 100만 줄 이상의 프로덕션 코드를 작성했습니다. 이는 자동화된 테스트, 검증 파이프라인, 에이전트 루프 구조화 덕분이었습니다."
+  },
+  {
+    "id": "q6",
+    "question": "Agent와 단순 LLM 호출의 가장 중요한 차이점은?",
+    "options": [
+      "사용하는 모델의 크기",
+      "도구 사용 능력과 반복적 자율 실행 여부",
+      "응답 속도",
+      "지원하는 언어 수"
+    ],
+    "answer": 1,
+    "explanation": "Agent는 도구를 사용하고 결과를 바탕으로 반복적으로 자율 실행하는 능력을 가집니다. 단순 LLM 호출은 입력을 받아 한 번 출력을 생성하는 것에 그칩니다."
+  },
+  {
+    "id": "q7",
+    "question": "Harness와 Framework의 차이로 올바른 것은?",
+    "options": [
+      "Framework은 런타임 인프라이고 Harness는 코드 라이브러리이다",
+      "Framework은 코드 구조를 제어하고 Harness는 에이전트 실행 환경을 제어한다",
+      "둘은 동의어로 구별할 필요가 없다",
+      "Harness는 Framework의 하위 개념이다"
+    ],
+    "answer": 1,
+    "explanation": "Framework은 코드의 구조와 흐름을 제어하는 소프트웨어 구조입니다. Harness는 에이전트가 실행되는 환경 전체(제약, 도구, 컨텍스트, 검증)를 제어합니다."
+  },
+  {
+    "id": "q8",
+    "question": "다음 중 Agent Harness가 직접 관리하는 요소가 아닌 것은?",
+    "options": [
+      "에이전트에게 제공되는 컨텍스트",
+      "에이전트가 사용할 수 있는 도구 목록",
+      "AI 모델의 뉴럴 네트워크 가중치",
+      "에이전트 출력의 검증 로직"
+    ],
+    "answer": 2,
+    "explanation": "모델의 뉴럴 네트워크 가중치는 모델 제공사(Anthropic, OpenAI 등)가 관리합니다. Harness는 모델 위에서 동작하는 인프라 레이어입니다."
+  },
+  {
+    "id": "q9",
+    "question": "피드백 메커니즘(Feedback Mechanism)이 Agent Harness에서 중요한 이유는?",
+    "options": [
+      "모델의 응답 속도를 높이기 위해",
+      "에이전트가 실패했을 때 복구하고 재시도할 수 있도록 하기 위해",
+      "API 비용을 줄이기 위해",
+      "멀티 모달 입력을 처리하기 위해"
+    ],
+    "answer": 1,
+    "explanation": "피드백 메커니즘은 에이전트가 실패했을 때 원인을 파악하고 수정하여 재시도하는 복구 로직입니다. 이것이 없으면 에이전트는 실패 후 그냥 멈춥니다."
+  },
+  {
+    "id": "q10",
+    "question": "2026년에 Harness Engineering이 중요해진 가장 핵심적인 이유는?",
+    "options": [
+      "AI 모델의 비용이 너무 높아졌기 때문에",
+      "에이전트가 더 많은 프로그래밍 언어를 지원하게 되었기 때문에",
+      "모델 성능은 충분히 높아졌지만 이를 올바르게 제어하는 구조가 실제 성과를 결정하기 때문에",
+      "정부 규제로 인해 AI 사용에 제약이 생겼기 때문에"
+    ],
+    "answer": 2,
+    "explanation": "모델 자체의 성능은 이미 충분히 높아졌습니다. 이제 성과의 차이는 모델이 아니라 모델을 올바르게 제어하는 인프라, 즉 Harness의 품질에서 비롯됩니다."
+  }
+]

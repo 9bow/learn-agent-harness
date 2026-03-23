@@ -1,26 +1,36 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import react from '@astrojs/react';
+import tailwindcss from '@tailwindcss/vite';
 
-// https://astro.build/config
 export default defineConfig({
-	integrations: [
-		starlight({
-			title: 'My Docs',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/withastro/starlight' }],
-			sidebar: [
-				{
-					label: 'Guides',
-					items: [
-						// Each item here is one entry in the navigation menu.
-						{ label: 'Example Guide', slug: 'guides/example' },
-					],
-				},
-				{
-					label: 'Reference',
-					autogenerate: { directory: 'reference' },
-				},
-			],
-		}),
-	],
+  site: 'https://reserve85.github.io',
+  base: '/learn-agent-harness',
+  integrations: [
+    starlight({
+      title: 'Agent Harness 완전 정복',
+      defaultLocale: 'root',
+      locales: {
+        root: { label: '한국어', lang: 'ko' },
+      },
+      sidebar: [
+        { label: '01. Agent Harness 개론', autogenerate: { directory: '01-introduction' } },
+        { label: '02. Agentic Loop와 실행 아키텍처', autogenerate: { directory: '02-agentic-loop' } },
+        { label: '03. Context Engineering 심화', autogenerate: { directory: '03-context-engineering' } },
+        { label: '04. Tool 시스템과 MCP', autogenerate: { directory: '04-tool-system-mcp' } },
+        { label: '05. 안전성과 Guardrails', autogenerate: { directory: '05-safety-guardrails' } },
+        { label: '06. 주요 Agent SDK 비교', autogenerate: { directory: '06-agent-sdk-comparison' } },
+        { label: '07. Harness 직접 구현하기', autogenerate: { directory: '07-building-harness' } },
+        { label: '08. 평가와 벤치마크', autogenerate: { directory: '08-evaluation-benchmarks' } },
+        { label: '09. 프로덕션 운영과 모범 사례', autogenerate: { directory: '09-production-best-practices' } },
+        { label: '10. 미래 전망과 고급 주제', autogenerate: { directory: '10-future-advanced' } },
+      ],
+      customCss: ['./src/styles/custom.css'],
+    }),
+    react(),
+  ],
+  vite: {
+    plugins: [tailwindcss()],
+  },
 });

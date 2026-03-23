@@ -1,0 +1,118 @@
+/* 한국어 타이포그래피 최적화 */
+:root {
+  --sl-font: 'Pretendard Variable', 'Pretendard', -apple-system,
+    BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI',
+    'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --sl-font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* 반응형 테이블 */
+.sl-markdown-content table {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 컨셉 카드 */
+.concept-card {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin: 1rem 0;
+  background: var(--sl-color-gray-7);
+}
+.concept-card summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+.concept-card[open] summary {
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--sl-color-gray-5);
+  padding-bottom: 0.5rem;
+}
+
+/* 아키텍처 다이어그램 */
+.architecture-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--sl-color-gray-6);
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+  font-family: var(--sl-font-mono);
+  font-size: 0.85rem;
+}
+.architecture-layer {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.375rem;
+  background: var(--sl-color-gray-7);
+  border-left: 3px solid var(--sl-color-accent);
+}
+.architecture-layer--highlight {
+  border-left-color: var(--sl-color-text-accent);
+  background: rgba(var(--sl-color-accent-high), 0.1);
+}
+
+/* 퀴즈 스타일 */
+.quiz-container {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  margin: 1.5rem 0;
+  background: var(--sl-color-gray-7);
+}
+.quiz-option {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-white);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.95rem;
+  transition: border-color 0.2s, background 0.2s;
+}
+.quiz-option:hover {
+  border-color: var(--sl-color-accent);
+}
+.quiz-option--correct {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.1);
+}
+.quiz-option--wrong {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+}
+.quiz-explanation {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: var(--sl-color-gray-6);
+  border-left: 3px solid var(--sl-color-accent);
+}
+.quiz-score {
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+  padding: 1rem;
+  margin-top: 1rem;
+  border-radius: 0.5rem;
+  background: var(--sl-color-gray-6);
+}
+
+/* 비교 테이블 강조 */
+.comparison-highlight {
+  background: rgba(var(--sl-color-accent-high), 0.05);
+  border: 1px solid var(--sl-color-accent);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin: 1rem 0;
+}
