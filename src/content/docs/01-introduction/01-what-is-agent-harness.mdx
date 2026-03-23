@@ -13,10 +13,8 @@ references:
     url: https://www.anthropic.com/research/building-effective-agents
   - title: "Practices for taming AI agents at scale - OpenAI"
     url: https://openai.com/index/practices-for-taming-ai-agents-at-scale/
-  - title: "Harness Engineering - Martin Fowler"
-    url: https://martinfowler.com/articles/harness-engineering.html
-  - title: "NxCode Agent Harness Guide"
-    url: https://nxcode.ai/agent-harness
+  - title: "What is Context Engineering? - Philipp Schmid"
+    url: https://www.philschmid.de/context-engineering
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -25,7 +23,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 2026년 현재, AI 코딩 에이전트는 더 이상 실험적 도구가 아닙니다. OpenAI는 단 3명의 엔지니어로 5개월 만에 **100만 줄 이상의 프로덕션 코드**를 작성했다고 밝혔습니다. 이 성과는 더 강력한 모델이 아니라, 모델을 올바르게 제어하는 **인프라** 덕분이었습니다.
 
-여기서 핵심 질문이 생깁니다. 동일한 AI 모델을 사용하는데 왜 어떤 팀은 성공률 42%에 머무르고, 다른 팀은 78%에 도달할까요? 정답은 모델이 아닌 **Agent Harness**에 있습니다.
+여기서 핵심 질문이 생깁니다. 동일한 AI 모델을 사용하는데 왜 어떤 팀은 성공률이 낮고, 다른 팀은 두 배 가까이 높은 성과를 달성할까요? 정답은 모델이 아닌 **Agent Harness**에 있습니다.
 
 ## 마차와 말의 비유
 
@@ -40,7 +38,7 @@ Agent Harness를 이해하는 가장 직관적인 방법은 마구(馬具, horse
 말이 아무리 강해도 마구 없이는 목적지에 도달할 수 없습니다. 반대로 아무리 훌륭한 마구라도 말이 없으면 움직이지 않습니다. **AI 에이전트 시스템은 모델과 하네스의 협업**입니다.
 
 <Aside type="note" title="핵심 통찰">
-  같은 모델이라도 하네스 품질에 따라 성공률이 최대 **36%p** 차이납니다. 이는 모델 업그레이드보다 하네스 개선이 더 효과적일 수 있음을 의미합니다.
+  같은 모델이라도 하네스 품질에 따라 성공률이 **30~40%p 이상** 차이날 수 있습니다. 이는 모델 업그레이드보다 하네스 개선이 더 효과적일 수 있음을 의미합니다.
 </Aside>
 
 ## Agent Harness의 정의
@@ -59,14 +57,7 @@ Agent Harness를 이해하는 가장 직관적인 방법은 마구(馬具, horse
 
 ### 성공률 격차
 
-동일한 Claude 모델을 사용한 두 실험을 비교하면:
-
-```
-하네스 없이 실행    → 성공률 42%
-하네스 적용 후 실행 → 성공률 78%
----------------------------------
-차이                   +36%p
-```
+SWE-bench 등의 벤치마크에서, 동일한 모델이라도 하네스 설계에 따라 성공률이 **30~40%p** 이상 차이나는 사례가 반복적으로 관찰됩니다. 예를 들어 LangChain 팀은 Terminal Bench 2.0에서 모델 변경 없이 하네스만 개선하여 **52.8% → 66.5%** 향상을 달성하고 순위를 Top 30에서 Top 5로 끌어올렸습니다.
 
 이 차이는 단순한 프롬프트 개선이 아닙니다. 구조적 제약, 검증 루프, 컨텍스트 엔지니어링이 결합된 결과입니다.
 

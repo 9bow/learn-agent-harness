@@ -25,27 +25,27 @@
   },
   {
     "id": "q3",
-    "question": "동일한 Claude 모델에서 하네스 적용 전후 성공률 차이로 언급된 수치는?",
+    "question": "LangChain 팀이 Terminal Bench 2.0에서 모델 변경 없이 하네스만 개선하여 달성한 성과는?",
     "options": [
-      "12%p",
-      "24%p",
-      "36%p",
-      "48%p"
+      "30.0% → 45.5%",
+      "52.8% → 66.5%",
+      "60.0% → 80.0%",
+      "75.0% → 90.0%"
     ],
-    "answer": 2,
-    "explanation": "하네스 없이 실행 시 42%, 하네스 적용 후 78%로 36%p의 차이가 발생합니다. 이는 모델 업그레이드보다 하네스 개선이 더 효과적일 수 있음을 보여줍니다."
+    "answer": 1,
+    "explanation": "LangChain 팀은 Terminal Bench 2.0에서 모델을 바꾸지 않고 하네스만 수정하여 52.8%에서 66.5%로 향상시켰습니다. 순위도 Top 30에서 Top 5로 올랐으며, 이는 하네스 개선이 모델 업그레이드보다 효과적일 수 있음을 보여줍니다."
   },
   {
     "id": "q4",
     "question": "Agent Harness의 3가지 핵심 축(Three Pillars)에 해당하지 않는 것은?",
     "options": [
       "Context Engineering",
-      "Tool System",
+      "Architectural Constraints",
       "Model Fine-tuning",
-      "Execution Loop"
+      "Entropy Management"
     ],
     "answer": 2,
-    "explanation": "Agent Harness의 핵심 축은 Context Engineering, Tool System, Execution Loop입니다. Model Fine-tuning은 모델 자체를 변경하는 것으로 하네스의 영역이 아닙니다."
+    "explanation": "Agent Harness의 핵심 축은 Context Engineering, Architectural Constraints, Entropy Management입니다. Model Fine-tuning은 모델 자체를 변경하는 것으로 하네스의 영역이 아닙니다."
   },
   {
     "id": "q5",
