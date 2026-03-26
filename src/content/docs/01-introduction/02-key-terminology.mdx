@@ -6,7 +6,8 @@ sidebar:
 learning_objectives:
   - Agent, Harness, Scaffolding 등 핵심 용어를 정확하게 정의할 수 있다
   - 각 용어의 범위와 역할 차이를 표로 설명할 수 있다
-estimated_minutes: 15
+  - 주요 프레임워크(LangGraph, CrewAI, AutoGen, Mastra)의 특성을 비교할 수 있다
+estimated_minutes: 20
 references:
   - title: "LLM Powered Autonomous Agents - Lilian Weng"
     url: https://lilianweng.github.io/posts/2023-06-23-agent/
@@ -14,6 +15,10 @@ references:
     url: https://www.anthropic.com/research/building-effective-agents
   - title: "OpenAI Function Calling Docs"
     url: https://platform.openai.com/docs/guides/function-calling
+  - title: "LangGraph Documentation"
+    url: https://langchain-ai.github.io/langgraph/
+  - title: "AutoGen Documentation"
+    url: https://microsoft.github.io/autogen/
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -45,17 +50,32 @@ Agent 생태계는 빠르게 성장하면서 동일한 개념에 여러 이름�
 2. **도구 사용**: 외부 시스템(파일, API, 터미널 등)과 상호작용
 3. **다단계 실행**: 단일 응답이 아닌 반복적 추론-행동 사이클
 
+단순 LLM 호출과 에이전트의 차이를 코드로 비교하면 명확해집니다:
+
 ```python
 # 단순 LLM 호출 (에이전트 아님)
+# - 한 번 호출하고 끝
+# - 외부 시스템 접근 없음
+# - 결과가 틀려도 스스로 수정 불가
 response = llm.complete("파일을 읽어줘")
+print(response)  # "파일을 읽는 방법은 open()을 사용하면..."
 
 # 에이전트 (도구 사용 + 반복 실행)
-while not goal_achieved:
-    thought = llm.reason(state)
-    action = llm.choose_tool(thought)
-    result = execute_tool(action)
-    state = update_state(result)
+# - 목표 달성 때까지 반복
+# - 실제 파일 시스템에 접근
+# - 오류 발생 시 다른 방법 시도
+state = {"goal": "config.yaml 파일에서 host 값 읽기", "result": None}
+
+while not goal_achieved(state):
+    thought = llm.reason(state)       # "먼저 파일이 존재하는지 확인해야겠다"
+    action = llm.choose_tool(thought) # tool: read_file, args: "config.yaml"
+    result = execute_tool(action)     # 실제 파일 읽기 실행
+    state = update_state(result)      # 결과를 상태에 반영
 ```
+
+<Aside type="tip" title="에이전트 판별 기준">
+  어떤 시스템이 에이전트인지 판별하려면 "이 시스템이 실패했을 때 스스로 다른 방법을 시도하는가?"를 물어보세요. 그렇다면 에이전트이고, 단순히 오류를 반환한다면 LLM 호출에 가깝습니다.
+</Aside>
 
 ### Harness vs Scaffolding
 
@@ -93,6 +113,80 @@ runtime:
 | Supervisor | 중앙 에이전트가 하위 에이전트에 태스크 배분 |
 | Peer-to-Peer | 에이전트 간 직접 핸드오프 |
 | Hierarchical | 트리 구조의 다단계 위임 |
+
+각 패턴의 흐름을 의사 코드로 나타내면 다음과 같습니다:
+
+```
+# Supervisor 패턴
+supervisor.receive(task)
+  → subtasks = supervisor.decompose(task)
+  → for each subtask:
+      agent = supervisor.assign(subtask)  # 적합한 에이전트 선택
+      result = agent.run(subtask)
+      supervisor.collect(result)
+  → final = supervisor.synthesize(results)
+
+# Peer-to-Peer 패턴
+agent_A.run(task)
+  → if needs_code_review:
+      agent_A.handoff(agent_B, context)   # 직접 전달
+      agent_B.run(review_task)
+      agent_B.handoff(agent_A, feedback)  # 피드백 반환
+```
+
+<Aside type="caution" title="오케스트레이션 복잡도">
+  패턴이 복잡할수록 디버깅이 어려워집니다. 실제 구현에서는 가장 단순한 패턴으로 시작해서, 필요할 때만 복잡도를 높이는 접근을 권장합니다.
+</Aside>
+
+## Framework 상세
+
+프레임워크는 에이전트를 만들기 위한 도구 상자입니다. 어떤 프레임워크를 선택하느냐에 따라 코드 구조, 디버깅 방식, 멀티에이전트 구성 방법이 달라집니다.
+
+| 프레임워크 | 핵심 개념 | 강점 | 주의점 |
+|---|---|---|---|
+| **LangGraph** | 상태 기계(Graph) 기반 워크플로 | 실행 흐름 시각화, 복잡한 루프 제어 | 초기 학습 곡선 높음 |
+| **CrewAI** | Role 기반 에이전트 팀 | 에이전트 역할 분리가 직관적 | 세밀한 제어가 어려울 수 있음 |
+| **AutoGen** | 에이전트 간 대화(Conversation) 중심 | 멀티에이전트 토론 구성 용이 | 대화 관리 비용 높음 |
+| **Mastra** | TypeScript 네이티브, 워크플로 + 에이전트 통합 | JS/TS 생태계 친화적 | Python 대비 라이브러리 생태계 좁음 |
+
+<Aside type="note" title="프레임워크 선택 기준">
+  프레임워크 선택보다 **하네스 설계**가 더 중요합니다. 좋은 하네스 위에서라면 프레임워크는 교체 가능하지만, 하네스 없이는 어떤 프레임워크를 써도 신뢰성 있는 에이전트를 만들기 어렵습니다.
+</Aside>
+
+## 흔한 혼동 사례
+
+실제 논의에서 자주 등장하는 혼동 패턴과 올바른 구분을 정리합니다.
+
+**"LangChain을 에이전트로 사용한다"**
+- 잘못된 표현: LangChain은 에이전트가 아니라 **프레임워크**입니다.
+- 올바른 표현: "LangChain 프레임워크를 사용해 에이전트를 구현한다"
+
+**"GPT-4o가 도구를 호출한다"**
+- 부정확한 표현: GPT-4o 모델 자체는 텍스트를 생성할 뿐입니다.
+- 올바른 표현: "GPT-4o의 출력을 파싱해서 **스캐폴딩**이 도구를 호출한다"
+
+**"에이전트에 메모리를 추가한다"**
+- 모호한 표현: 메모리가 에이전트 내부인지 하네스 인프라인지 불명확합니다.
+- 올바른 표현: "**하네스**의 컨텍스트 관리 레이어에 장기 메모리를 추가한다"
+
+**"Docker 컨테이너가 에이전트를 실행한다"**
+- 혼동 포인트: Docker는 **런타임**이지 하네스나 스캐폴딩이 아닙니다.
+- 올바른 이해: 런타임(Docker) 위에서 스캐폴딩(코드 루프)이 동작하고, 그 전체를 하네스가 감쌉니다.
+
+## 실습: 용어 적용하기
+
+다음 시나리오를 읽고, 각 구성 요소가 어떤 용어에 해당하는지 직접 분류해 보세요.
+
+**시나리오**: GitHub 이슈를 자동으로 처리하는 시스템을 만든다. 이 시스템은 이슈를 읽고, 관련 코드를 검색하고, 수정 PR을 생성한다. 실행은 격리된 환경에서 이루어지며, 결과물은 사람이 검토한 뒤 병합 여부를 결정한다.
+
+1. "이슈를 읽고, 코드를 검색하고, PR을 생성하는 주체"는 무엇인가?
+2. "격리된 환경"은 어떤 용어에 해당하는가?
+3. "사람의 검토 + 병합 여부 결정"을 자동화하려면 어떤 구성 요소를 설계해야 하는가?
+4. CrewAI를 사용해 구현한다면, CrewAI는 어떤 용어에 해당하는가?
+
+<Aside type="tip" title="정답 힌트">
+  1번은 Agent, 2번은 Runtime입니다. 3번과 4번은 각각 Harness(검증·피드백 레이어)와 Framework입니다. 시스템 전체를 감싸는 것이 Harness이고, 그 안에서 에이전트를 구현하는 도구가 Framework임을 기억하세요.
+</Aside>
 
 ## 요약
 

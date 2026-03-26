@@ -7,7 +7,8 @@ learning_objectives:
   - Write, Select, Compress, Isolate 네 가지 컨텍스트 전략을 구분하여 설명할 수 있다
   - LangChain의 운영체제 비유를 통해 컨텍스트 윈도우의 역할을 이해한다
   - 각 전략이 실제 에이전트 시스템에서 어떻게 적용되는지 예시를 들 수 있다
-estimated_minutes: 25
+  - 상황에 맞는 전략을 선택하는 판단 기준을 갖는다
+estimated_minutes: 35
 references:
   - title: "LangChain - What is Context Engineering?"
     url: https://blog.langchain.dev/context-engineering/
@@ -15,6 +16,8 @@ references:
     url: https://www.philschmid.de/context-engineering
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
+  - title: "Anthropic Claude Code - How it works"
+    url: https://docs.anthropic.com/en/docs/claude-code/overview
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -59,6 +62,20 @@ scratchpad = {
 }
 ```
 
+Claude Code는 Write 전략을 파일 시스템 레벨에서 구현합니다. `CLAUDE.md`에 프로젝트 컨텍스트를 기록해두고, 에이전트는 매 세션마다 이를 읽어 지속성을 확보합니다.
+
+```markdown
+# CLAUDE.md 예시 (Claude Code의 Write 전략)
+## 프로젝트 컨텍스트
+- 언어: TypeScript + Node.js
+- 테스트: Jest, 커버리지 80% 이상 유지
+- 커밋 규칙: Conventional Commits
+
+## 결정 이력
+- 2024-03: ORM으로 Prisma 채택 (Drizzle 대비 마이그레이션 툴링 우수)
+- 2024-05: Redis 캐시 레이어 추가 (DB 부하 40% 감소)
+```
+
 <Aside type="note" title="Manus의 todo.md 패턴">
   Manus는 파일 시스템을 확장 메모리로 활용합니다. 태스크가 복잡해질수록 컨텍스트 폭발을 방지하기 위해 세부 사항은 파일에 쓰고, 컨텍스트에는 파일 경로만 유지합니다.
 </Aside>
@@ -73,6 +90,25 @@ scratchpad = {
 
 핵심은 **관련성**입니다. 관련 없는 정보를 컨텍스트에 포함시키면 모델이 혼란을 겪습니다(Context Distraction). 좋은 Select 전략은 신호 대 잡음비를 높입니다.
 
+```python
+# Select 전략: 도구 목록 동적 필터링
+ALL_TOOLS = load_all_tools()  # 수백 개
+
+def select_tools_for_task(task_description: str) -> list[Tool]:
+    # 태스크 유형에 따라 관련 도구만 선택
+    if "파일" in task_description or "코드" in task_description:
+        return [t for t in ALL_TOOLS if t.category in ("filesystem", "code")]
+    if "검색" in task_description or "찾기" in task_description:
+        return [t for t in ALL_TOOLS if t.category in ("search", "browser")]
+    # 기본: 범용 도구만
+    return [t for t in ALL_TOOLS if t.is_general_purpose]
+
+# 컨텍스트에는 선택된 도구만 포함 → 토큰 절약 + 집중도 향상
+context_tools = select_tools_for_task(current_task)
+```
+
+Cursor는 이 전략을 코드베이스 탐색에 적용합니다. 현재 편집 중인 파일과 의미적으로 관련된 파일만 컨텍스트에 포함시켜, 수만 줄의 코드베이스에서도 정확한 응답을 만들어냅니다.
+
 ## Compress: 컨텍스트 압축
 
 **Compress** 전략은 컨텍스트 길이를 줄이면서 핵심 정보는 보존하는 것입니다.
@@ -80,6 +116,47 @@ scratchpad = {
 - **요약(Summarization)**: 긴 대화 히스토리나 도구 출력을 압축. 재귀적 요약(오래된 항목부터 점진적으로 압축)과 계층적 요약(중요도에 따라 세부 수준 조정) 방식이 있습니다.
 - **트리밍(Trimming)**: 오래된 메시지나 중복 정보를 단순 제거. 빠르지만 정보 손실 위험이 있습니다.
 - **출력 후처리(Post-processing)**: 도구가 반환한 방대한 출력(예: 긴 검색 결과)에서 필요한 부분만 추출.
+
+### Compress 전후 비교
+
+도구 출력을 그대로 컨텍스트에 넣으면 어떤 일이 생기는지 보겠습니다.
+
+```
+# Before: git log 원본 출력 (수백 줄)
+commit a3f9d2e1b4c5...
+Author: Alice <alice@example.com>
+Date:   Mon Mar 25 14:32:11 2024 +0900
+
+    feat: 사용자 프로필 이미지 업로드 기능 추가
+
+    - S3 presigned URL 방식으로 구현
+    - 최대 5MB, jpeg/png/webp 지원
+    - 썸네일 자동 생성 (200x200)
+
+commit b7e2a1f9c3d4...
+Author: Bob <bob@example.com>
+Date:   Sun Mar 24 09:15:44 2024 +0900
+
+    fix: 로그인 세션 만료 시 무한 리다이렉트 버그 수정
+...
+(이하 200줄 생략)
+```
+
+```
+# After: 압축된 요약 (10줄로 축약)
+## 최근 커밋 요약 (최근 7일)
+- feat: 프로필 이미지 업로드 (S3, 5MB 제한) - Alice, 3/25
+- fix: 로그인 세션 무한 리다이렉트 수정 - Bob, 3/24
+- refactor: 인증 미들웨어 분리 - Carol, 3/23
+- feat: 이메일 인증 플로우 추가 - Alice, 3/22
+주요 변경 영역: auth/, user/, storage/
+```
+
+압축 후 컨텍스트 사용량이 95% 감소하면서도 에이전트가 작업하는 데 필요한 정보는 유지됩니다.
+
+<Aside type="caution" title="트리밍의 위험">
+  단순 트리밍은 오래된 메시지를 버립니다. 그런데 "사용자가 처음에 영어로 답해달라고 요청했다"는 정보가 앞쪽에 있었다면? 트리밍 후 에이전트는 이를 잊어버립니다. 중요한 지시사항은 시스템 프롬프트로 이동시킨 후 트리밍하는 것이 안전합니다.
+</Aside>
 
 ## Isolate: 컨텍스트 격리
 
@@ -89,8 +166,101 @@ scratchpad = {
 
 **샌드박싱**은 특정 도구나 서브태스크의 실행이 메인 컨텍스트를 오염시키지 않도록 격리합니다.
 
+```python
+# Isolate 전략: 서브 에이전트에게 최소한의 컨텍스트만 전달
+def delegate_subtask(full_context: dict, subtask: str) -> str:
+    # 서브 에이전트는 전체 대화 히스토리가 아닌
+    # 해당 서브태스크 수행에 필요한 정보만 받는다
+    minimal_context = {
+        "task": subtask,
+        "constraints": full_context["global_constraints"],
+        "relevant_files": full_context["file_index"].get(subtask),
+        # full_context["conversation_history"] 는 전달하지 않음
+    }
+    return subagent.run(minimal_context)
+```
+
+---
+
+## 안티패턴: 컨텍스트 엔지니어링이 없을 때
+
+전략 없이 에이전트를 만들면 흔히 이런 문제가 생깁니다.
+
+**컨텍스트 폭발(Context Explosion)**: 모든 도구 출력을 그대로 축적하면 수십 번의 루프 후 컨텍스트가 한계에 도달합니다. 에이전트는 오류를 반환하거나, 앞쪽 정보를 잊어버리기 시작합니다.
+
+```
+# 안티패턴: 압축 없이 도구 출력을 그대로 누적
+messages = [system_prompt]
+for step in agent_loop:
+    result = tool.run(action)
+    messages.append({"role": "tool", "content": result})  # 매번 전체 출력 추가
+    # 10번만 지나도 컨텍스트가 100K 토큰을 넘을 수 있음
+```
+
+**컨텍스트 오염(Context Pollution)**: 관련 없는 정보가 섞이면 모델이 엉뚱한 곳에 집중합니다. "파이썬 코드 작성" 요청인데 이전 대화의 SQL 스키마 정보가 가득하면, 모델은 Python과 SQL을 혼용한 답변을 생성할 수 있습니다.
+
+**컨텍스트 건망증(Context Amnesia)**: Compress나 Trim을 너무 공격적으로 적용하면 중요한 지시사항이 사라집니다. "절대 외부 API를 호출하지 말 것"이라는 보안 제약이 트리밍으로 제거되는 경우가 실제로 발생합니다.
+
+<Aside type="danger" title="보안 지시사항과 트리밍">
+  보안 관련 제약, 사용자 권한, 핵심 행동 원칙은 절대 트리밍 대상이 되어서는 안 됩니다. 이런 정보는 항상 시스템 프롬프트에 고정하고 대화 히스토리에는 두지 마세요.
+</Aside>
+
+---
+
+## 전략 선택 가이드
+
+어떤 상황에 어떤 전략을 쓸지 판단하는 기준입니다.
+
+| 상황 | 권장 전략 | 이유 |
+|------|-----------|------|
+| 태스크가 여러 세션에 걸쳐 진행됨 | **Write** (메모리) | 세션 간 연속성 확보 |
+| 단일 태스크 내 중간 결과 추적 필요 | **Write** (스크래치패드) | 상태 유실 방지 |
+| 도구가 100개 이상 등록되어 있음 | **Select** (도구 필터링) | 관련 없는 도구가 모델을 혼란시킴 |
+| 대규모 코드베이스에서 작업 | **Select** (RAG) | 전체 코드를 넣는 것은 불가능 |
+| 대화가 50턴 이상으로 길어짐 | **Compress** (요약) | 컨텍스트 한계 도달 방지 |
+| 도구 출력이 10KB 이상 | **Compress** (후처리) | 필요한 부분만 추출 |
+| 병렬 서브태스크 실행 | **Isolate** (멀티 에이전트) | 각자 독립 컨텍스트로 효율화 |
+| 민감한 데이터 처리 포함 | **Isolate** (샌드박싱) | 메인 컨텍스트 오염 방지 |
+
+---
+
+## 실전 조합 사례: Claude Code와 Cursor
+
+실제 도구들이 이 전략을 어떻게 조합하는지 살펴보면 이해가 깊어집니다.
+
+**Claude Code**는 네 전략을 모두 사용합니다.
+
+1. **Write**: `CLAUDE.md`에 프로젝트 규칙과 결정 이력을 저장. 매 세션에서 읽어 컨텍스트 연속성 확보.
+2. **Select**: 사용자 명령과 관련된 파일만 읽기. 전체 코드베이스를 컨텍스트에 올리지 않음.
+3. **Compress**: 긴 CLI 출력(빌드 로그, 테스트 결과)을 에러/경고 중심으로 압축.
+4. **Isolate**: 복잡한 리팩터링은 서브태스크로 분리해 독립 실행.
+
+**Cursor**는 Select와 Compress에 특히 집중합니다.
+
+- 열린 파일, 최근 편집 파일, 현재 커서 위치 주변 코드를 우선 선택(Select).
+- 관련 없는 임포트나 타입 정의는 요약된 형태로 압축(Compress).
+- 결과적으로 200K 토큰 코드베이스에서도 4K 토큰 수준의 정밀한 컨텍스트로 응답.
+
 <Aside type="tip" title="전략 조합">
   실제 시스템은 네 전략을 조합합니다. Manus의 아키텍처를 예로 들면: 파일에 쓰고(Write), 태스크 관련 파일만 읽어오고(Select), 긴 출력은 요약하며(Compress), 서브 태스크는 별도 에이전트에게 위임합니다(Isolate).
+</Aside>
+
+---
+
+## 실습: 컨텍스트 전략 설계
+
+다음 시나리오를 읽고, 어떤 전략 조합을 적용할지 설계해보세요.
+
+**시나리오**: 사용자가 "지난 3개월간의 이슈를 분석해서 패턴을 찾아줘"라고 요청했습니다. GitHub API로 이슈 300개를 가져올 수 있고, 각 이슈에는 댓글이 평균 10개씩 붙어 있습니다.
+
+생각해볼 질문:
+1. 이슈 300개 × 댓글 10개를 모두 컨텍스트에 올릴 수 있을까요? (힌트: 토큰 계산)
+2. 어떤 전략으로 컨텍스트 크기를 관리하겠습니까?
+3. 분석 과정의 중간 결과를 어떻게 보존하겠습니까?
+4. 이슈 유형별로 병렬 분석이 가능하다면 어떻게 설계하겠습니까?
+
+<Aside type="note" title="설계 힌트">
+  이 문제의 답은 하나가 아닙니다. 가능한 접근: (1) 각 이슈를 한 줄 요약으로 Compress → 전체를 컨텍스트에 포함, (2) 라벨/담당자 기준으로 클러스터링해 Select → 클러스터별 Isolate 분석 후 결과 병합, (3) 분석 중간 결과를 파일에 Write → 최종 단계에서 Select해서 종합. 어떤 조합이 가장 비용 효율적이고 정확할지 생각해보세요.
 </Aside>
 
 ## 요약

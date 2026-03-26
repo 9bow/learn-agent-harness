@@ -142,6 +142,112 @@ async function bootstrap(config: AppConfig) {
 
 이 계층적 해석은 로컬 오버라이드를 허용하면서도 글로벌 기본값을 유지하게 해줍니다. CI/CD 환경에서는 환경 변수로, 개발자 로컬에서는 프로젝트 설정으로 제어할 수 있습니다.
 
+## 기술 선택 기준
+
+아키텍처를 설계할 때 각 계층의 구현 기술을 선택하는 기준이 있습니다. 단순히 인기 있는 기술을 고르는 것이 아니라, 계층의 특성과 요구사항에 맞는 선택이 필요합니다.
+
+### 계층별 기술 선택 가이드
+
+| 계층 | 고려 기준 | 추천 방향 |
+|------|-----------|-----------|
+| **Entry & UI** | 렌더링 성능, 플랫폼 지원 범위 | TUI는 ink/blessed, Web은 React/Vue |
+| **Agent Core** | 타입 안전성, 비동기 처리 | TypeScript + async/await 패턴 |
+| **Tool & Context** | 확장성, 플러그인 지원 | 인터페이스 기반 등록 패턴 |
+| **Persistence** | 내구성, 조회 성능 | SQLite(로컬), PostgreSQL(팀) |
+
+### LLM 클라이언트 선택 기준
+
+LLM 클라이언트는 Agent Core의 핵심 의존성입니다. 다음 기준으로 평가합니다.
+
+```
+1. 스트리밍 지원 여부 — 긴 응답에서 UX에 직접 영향
+2. 툴 호출(tool_use) 네이티브 지원 — 파싱 오버헤드 감소
+3. 재시도 및 백오프 내장 — 안정성 확보
+4. 멀티모달 지원 — 이미지/문서 처리 필요 시
+5. 비용 추적 API — 토큰 사용량 모니터링
+```
+
+<Aside type="caution" title="기술 잠금(Vendor Lock-in) 주의">
+LLM 클라이언트를 직접 Agent Core에 하드코딩하면 모델 교체 시 대규모 리팩토링이 필요합니다. 항상 `LLMClient` 인터페이스 뒤에 구체 구현을 숨기세요. Anthropic SDK, OpenAI SDK, Ollama 등 어떤 클라이언트도 인터페이스만 구현하면 교체 가능하도록 설계해야 합니다.
+</Aside>
+
+## 확장성 고려사항
+
+단일 에이전트 harness가 팀 환경으로 성장할 때 가장 먼저 병목이 되는 지점이 있습니다.
+
+### 수평 확장 패턴
+
+```
+단일 프로세스 (초기)
+  MainAgent ─── ToolRegistry
+
+멀티 워커 (팀 규모)
+  LoadBalancer
+    ├── Worker 1: MainAgent ─── ToolRegistry (shared)
+    ├── Worker 2: MainAgent ─── ToolRegistry (shared)
+    └── Worker 3: MainAgent ─── ToolRegistry (shared)
+                        ↓
+               Persistence Layer (공유 DB)
+```
+
+수평 확장 시 **상태를 Persistence 계층에 완전히 위임** 해야 합니다. Agent Core가 인메모리 상태를 갖고 있으면 워커 간 세션이 공유되지 않습니다.
+
+### 툴 레지스트리의 동적 확장
+
+프로덕션에서는 런타임에 툴을 추가하거나 비활성화해야 하는 경우가 생깁니다.
+
+```typescript
+class ToolRegistry {
+  private tools = new Map<string, Tool>();
+
+  register(tool: Tool): void {
+    this.tools.set(tool.name, tool);
+  }
+
+  unregister(name: string): void {
+    this.tools.delete(name);
+  }
+
+  getAvailableTools(context: AgentContext): Tool[] {
+    // 컨텍스트에 따라 사용 가능한 툴 필터링
+    return Array.from(this.tools.values())
+      .filter(tool => tool.isAvailable(context));
+  }
+}
+```
+
+이 패턴은 특정 에이전트에게만 특정 툴을 노출하거나, 위험한 툴을 사용자 승인 없이는 실행 불가능하게 만드는 데 사용합니다.
+
+### 컨텍스트 압축과 메모리 관리
+
+긴 대화가 이어지면 컨텍스트 윈도우가 포화됩니다. Persistence 계층과 Tool & Context 계층이 협력해 이를 해결합니다.
+
+```
+대화 길이가 임계치 초과
+    ↓
+ContextCompactor 활성화
+    ↓
+최근 N개 메시지 + 중요 요약 유지
+    ↓
+나머지는 SessionStore에 아카이브
+    ↓
+필요 시 검색(retrieve)으로 복원
+```
+
+컨텍스트 압축 전략은 에이전트의 작업 특성에 따라 다릅니다. 코드 작성 에이전트는 최근 파일 변경 이력을, 연구 에이전트는 중간 결론을 우선 유지해야 합니다.
+
+## 계층 간 통신 패턴
+
+계층 간 데이터 흐름은 **이벤트 기반** 또는 **직접 호출** 두 가지 패턴으로 구현할 수 있습니다.
+
+| 패턴 | 장점 | 단점 | 적합한 경우 |
+|------|------|------|-------------|
+| **직접 호출** | 단순하고 디버깅 쉬움 | 강한 결합 | 단일 프로세스, 소규모 |
+| **이벤트 버스** | 느슨한 결합, 확장 용이 | 흐름 추적 어려움 | 멀티 에이전트, 대규모 |
+| **메시지 큐** | 비동기 처리, 백프레셔 | 운영 복잡도 증가 | 고부하, 분산 환경 |
+
+초기에는 직접 호출로 시작하고, 에이전트 수가 늘어나면 이벤트 버스로 전환하는 것이 일반적인 진화 경로입니다.
+
 <Aside type="note" title="다음 단계">
 아키텍처 설계를 이해했다면, 다음 장에서 Agent Core 계층의 핵심인 `MainAgent` 와 `SubAgentSpec` 패턴을 구현합니다.
 </Aside>
