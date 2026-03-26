@@ -26,6 +26,13 @@ export default defineConfig({
         { label: '09. 프로덕션 운영과 모범 사례', autogenerate: { directory: '09-production-best-practices' } },
         { label: '10. 미래 전망과 고급 주제', autogenerate: { directory: '10-future-advanced' } },
       ],
+      social: [
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/9bow/learn-agent-harness',
+        },
+      ],
       customCss: ['./src/styles/custom.css'],
     }),
     react(),
