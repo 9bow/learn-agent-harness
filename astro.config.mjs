@@ -9,6 +9,16 @@ export default defineConfig({
   base: '/learn-agent-harness',
   integrations: [
     starlight({
+      head: [
+        {
+          tag: 'script',
+          attrs: { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=G-FWCL7DYXEV' },
+        },
+        {
+          tag: 'script',
+          content: `window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', 'G-FWCL7DYXEV');`,
+        },
+      ],
       title: 'Agent Harness 완전 정복',
       defaultLocale: 'root',
       locales: {
