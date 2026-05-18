@@ -170,40 +170,42 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
 
 ## HTTP 전송 설정
 
-원격 배포가 필요한 경우 HTTP + SSE 전송을 사용합니다.
+원격 배포가 필요한 경우 최신 MCP 명세의 **Streamable HTTP** 전송을 사용합니다. 단일 `/mcp` 엔드포인트에서 클라이언트 요청을 처리하고, 서버가 필요할 때 SSE로 메시지를 스트리밍할 수 있습니다.
 
 ```typescript
+import { randomUUID } from 'node:crypto';
 import express from 'express';
-import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 
 const app = express();
 app.use(express.json());
 
-const transports = new Map<string, SSEServerTransport>();
+const transports = new Map<string, StreamableHTTPServerTransport>();
 
-// SSE 연결 엔드포인트
-app.get('/sse', async (req, res) => {
-  const transport = new SSEServerTransport('/messages', res);
-  transports.set(transport.sessionId, transport);
+app.post('/mcp', async (req, res) => {
+  const sessionId = req.headers['mcp-session-id'] as string | undefined;
+  let transport = sessionId ? transports.get(sessionId) : undefined;
 
-  res.on('close', () => {
-    transports.delete(transport.sessionId);
-  });
+  if (!transport && isInitializeRequest(req.body)) {
+    transport = new StreamableHTTPServerTransport({
+      sessionIdGenerator: () => randomUUID(),
+      onsessioninitialized: (id) => transports.set(id, transport!),
+    });
 
-  await server.connect(transport);
-});
+    transport.onclose = () => {
+      if (transport?.sessionId) transports.delete(transport.sessionId);
+    };
 
-// 클라이언트 메시지 수신
-app.post('/messages', async (req, res) => {
-  const sessionId = req.query.sessionId as string;
-  const transport = transports.get(sessionId);
+    await server.connect(transport);
+  }
 
   if (!transport) {
-    res.status(404).json({ error: 'Session not found' });
+    res.status(400).json({ error: 'Invalid or missing MCP session' });
     return;
   }
 
-  await transport.handlePostMessage(req, res);
+  await transport.handleRequest(req, res, req.body);
 });
 
 app.listen(3000, () => {
@@ -296,4 +298,4 @@ await client.close();
 
 ## 요약
 
-MCP 서버 구현은 SDK의 `Server` 클래스에 `ListTools`와 `CallTool` 핸들러를 등록하는 것이 핵심입니다. 로컬 환경은 Stdio, 원격 배포는 HTTP+SSE 전송을 사용하며, OAuth 2.0 Resource Indicators로 인증을 구현합니다. Zod로 파라미터를 검증하면 LLM의 잘못된 인수 전달을 안전하게 처리할 수 있습니다.
+MCP 서버 구현은 SDK의 `Server` 클래스에 `ListTools`와 `CallTool` 핸들러를 등록하는 것이 핵심입니다. 로컬 환경은 Stdio, 원격 배포는 Streamable HTTP 전송을 사용하며, OAuth 2.0 Resource Indicators로 인증을 구현합니다. Zod로 파라미터를 검증하면 LLM의 잘못된 인수 전달을 안전하게 처리할 수 있습니다.

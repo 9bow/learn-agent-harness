@@ -1,16 +1,20 @@
 ---
 title: Model Context Protocol (MCP) 개요
-description: MCP의 명세, 클라이언트/서버 모델, 네 가지 프리미티브(Tools·Resources·Prompts·Sampling)를 이해합니다.
+description: MCP의 명세, 클라이언트/서버 모델, 서버 기능(Tools·Resources·Prompts)과 클라이언트 기능(Sampling·Roots·Elicitation)을 이해합니다.
 sidebar:
   order: 2
 learning_objectives:
   - MCP가 기존 도구 통합 방식과 다른 이유를 설명할 수 있다
-  - 네 가지 MCP 프리미티브의 역할을 구분할 수 있다
+  - MCP의 서버 기능과 클라이언트 기능의 역할을 구분할 수 있다
   - MCP의 클라이언트/서버 아키텍처와 전송 계층을 이해한다
 estimated_minutes: 25
 references:
   - title: "Model Context Protocol 공식 문서"
     url: https://modelcontextprotocol.io
+  - title: "MCP Specification 2025-06-18"
+    url: https://modelcontextprotocol.io/specification/2025-06-18/index
+  - title: "MCP Transports 2025-06-18"
+    url: https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
   - title: "MCP GitHub Repository"
     url: https://github.com/modelcontextprotocol/specification
   - title: "Anthropic - Introducing MCP"
@@ -88,8 +92,12 @@ MCP를 사용하면 서버에 도구를 한 번 정의하면, 호환 클라이�
 | 전송 방식 | 사용 시나리오 | 특징 |
 |----------|------------|------|
 | Stdio | 로컬 프로세스 | 클라이언트가 서버를 자식 프로세스로 실행 |
-| HTTP + SSE | 원격 서버 | Server-Sent Events로 스트리밍 |
-| WebSocket | 양방향 실시간 | 서버→클라이언트 푸시 지원 |
+| Streamable HTTP | 원격·로컬 HTTP 서버 | 단일 MCP 엔드포인트에서 POST/GET을 사용하고, 필요 시 SSE로 서버 메시지를 스트리밍 |
+| Custom transport | 특수 런타임 | JSON-RPC 메시지와 라이프사이클 요구사항을 보존하는 범위에서 구현 |
+
+<Aside type="note" title="HTTP+SSE 명칭 주의">
+  2025-06-18 MCP 명세 기준 표준 전송은 Stdio와 Streamable HTTP입니다. 과거 2024-11-05 명세의 HTTP+SSE 전송은 하위 호환을 위해 남을 수 있지만, 새 구현에서는 Streamable HTTP를 기준으로 설명하는 편이 정확합니다.
+</Aside>
 
 ### JSON-RPC 2.0 메시지 구조
 
@@ -158,7 +166,18 @@ MCP의 모든 통신은 JSON-RPC 2.0 형식을 따릅니다. 요청, 응답, 알
   초기화 단계에서 클라이언트와 서버가 지원하는 MCP 프로토콜 버전을 교환합니다. 버전이 호환되지 않으면 연결이 거부됩니다. 이 메커니즘 덕분에 MCP 서버는 이전 버전 클라이언트와의 하위 호환성을 유지할 수 있습니다.
 </Aside>
 
-## 네 가지 MCP 프리미티브
+## MCP 기능 구분
+
+MCP 기능은 누가 기능을 제공하느냐에 따라 나누어 이해하면 쉽습니다. **서버 기능**은 MCP 서버가 클라이언트에 제공하는 기능이고, **클라이언트 기능**은 서버가 작업 중 호스트 애플리케이션 쪽 능력을 요청하는 기능입니다.
+
+| 구분 | 기능 | 핵심 역할 |
+|------|------|----------|
+| 서버 기능 | Tools | 모델이 실행할 수 있는 함수 |
+| 서버 기능 | Resources | 모델이나 사용자가 읽을 수 있는 데이터 |
+| 서버 기능 | Prompts | 재사용 가능한 워크플로우 템플릿 |
+| 클라이언트 기능 | Sampling | 서버가 클라이언트를 통해 LLM 생성을 요청 |
+| 클라이언트 기능 | Roots | 서버가 접근 가능한 파일·URI 경계를 확인 |
+| 클라이언트 기능 | Elicitation | 서버가 사용자에게 추가 정보를 요청 |
 
 ### 1. Tools (도구)
 
@@ -285,6 +304,14 @@ Sampling 요청 메시지 형식입니다.
   Sampling은 MCP 서버가 단순한 도구 제공자를 넘어 **능동적 참여자**가 될 수 있게 합니다. 예를 들어 코드 분석 서버가 LLM에게 "이 함수의 의도를 파악해 달라"고 요청할 수 있습니다.
 </Aside>
 
+### 5. Roots (루트)
+
+Roots는 서버가 작업 가능한 URI나 파일 시스템 경계를 클라이언트에게 확인하는 메커니즘입니다. 파일 시스템 서버처럼 로컬 경로를 다루는 MCP 서버에서는 "어디까지 읽고 써도 되는가"를 명확히 하는 데 중요합니다.
+
+### 6. Elicitation (정보 요청)
+
+Elicitation은 서버가 작업 도중 사용자 입력이 더 필요할 때 클라이언트를 통해 추가 정보를 요청하는 기능입니다. 예를 들어 CRM MCP 서버가 고객 레코드를 수정하기 전에 "어느 고객을 의미하는가"를 사용자에게 확인하도록 요청할 수 있습니다.
+
 ## 프리미티브 선택 가이드
 
 | 상황 | 사용할 프리미티브 |
@@ -293,6 +320,8 @@ Sampling 요청 메시지 형식입니다.
 | 파일 쓰기, API 호출, 상태 변경 | Tools |
 | 표준화된 워크플로우 요청 | Prompts |
 | 서버에서 LLM 추론이 필요 | Sampling |
+| 서버의 파일·URI 접근 경계 확인 | Roots |
+| 사용자에게 추가 입력 요청 | Elicitation |
 
 ## MCP 서버 구체 예시
 
@@ -374,12 +403,12 @@ def read_file(path: str) -> str:
 
 ### 원격 서버의 신뢰 문제
 
-Stdio 방식은 로컬 프로세스이므로 신뢰도가 높습니다. 그러나 HTTP/SSE나 WebSocket으로 원격 MCP 서버에 연결할 때는 추가 보안 조치가 필요합니다.
+Stdio 방식은 로컬 프로세스이므로 신뢰도가 높습니다. 그러나 Streamable HTTP로 원격 MCP 서버에 연결할 때는 추가 보안 조치가 필요합니다.
 
 | 위협 | 완화 전략 |
 |------|---------|
 | 중간자 공격 | TLS 적용, 서버 인증서 검증 |
-| 무단 접근 | API 키 또는 OAuth 토큰 인증 |
+| 무단 접근 | API 키 또는 OAuth 토큰 인증, Resource Indicator 사용 |
 | 서버 사칭 | 서버 신원 검증 (핀닝 또는 CA 검증) |
 | 과도한 권한 요청 | Tool 목록 검토 후 선택적 허용 |
 
@@ -387,19 +416,19 @@ Stdio 방식은 로컬 프로세스이므로 신뢰도가 높습니다. 그러�
   타사 MCP 서버를 사용할 때는 서버가 요청하는 도구 목록을 반드시 검토하세요. 악의적인 서버가 과도한 권한의 Tool을 노출하여 파일 시스템이나 네트워크에 무단 접근할 수 있습니다.
 </Aside>
 
-## 2026년 MCP 로드맵
+## 2026년 MCP 변화 관찰 포인트
 
 MCP는 2025년 이후 빠르게 발전하고 있습니다.
 
-- **Tasks 프리미티브 (SEP-1686)**: 장기 실행 작업을 위한 비동기 태스크 관리. 실험적으로 배포됨.
-- **에이전트 간 통신**: MCP를 통한 에이전트 대 에이전트 메시지 표준화
-- **전송 확장성**: 고성능 원격 배포를 위한 전송 계층 개선
-- **엔터프라이즈 거버넌스**: 인증, 감사, 정책 적용 표준화
+- **전송 계층**: 새 구현은 Streamable HTTP와 `MCP-Protocol-Version` 헤더를 기준으로 설계
+- **인증/인가**: OAuth Resource Server, Resource Indicator, Protected Resource Metadata 등 원격 서버 보안 요구사항 강화
+- **사용자 확인 흐름**: Elicitation처럼 서버가 추가 정보를 요청하는 패턴이 표준 기능으로 정리
+- **구조화된 결과**: 도구 결과를 단순 텍스트가 아니라 구조화된 출력·리소스 링크와 함께 전달하는 방향으로 확장
 
 <Aside type="tip" title="MCP 생태계">
-  2026년 현재 1,000개 이상의 공개 MCP 서버가 존재합니다. GitHub, Slack, PostgreSQL, Figma, Jira 등 주요 서비스에 대한 공식 또는 커뮤니티 서버를 바로 사용할 수 있습니다.
+  MCP 명세는 빠르게 개정됩니다. 서버를 만들 때는 "현재 동작하는 SDK 예제"뿐 아니라 해당 SDK가 목표로 하는 프로토콜 버전과 전송 방식을 함께 확인하세요.
 </Aside>
 
 ## 요약
 
-MCP는 LLM과 외부 도구 통합의 공통 표준입니다. JSON-RPC 2.0 기반으로 동작하며 Stdio, HTTP+SSE, WebSocket 세 가지 전송 계층을 지원합니다. Tools(실행), Resources(데이터), Prompts(템플릿), Sampling(역방향 LLM 호출)의 네 프리미티브를 제공합니다. 보안 측면에서는 최소 권한 원칙, 입력 검증, 원격 서버 신뢰 검토가 필수입니다. 한 번 작성한 MCP 서버는 모든 호환 AI 클라이언트에서 재사용할 수 있습니다.
+MCP는 LLM과 외부 도구 통합의 공통 표준입니다. JSON-RPC 2.0 기반으로 동작하며 표준 전송 계층은 Stdio와 Streamable HTTP입니다. 서버는 Tools, Resources, Prompts를 제공하고, 클라이언트는 Sampling, Roots, Elicitation 같은 기능을 제공할 수 있습니다. 보안 측면에서는 최소 권한 원칙, 입력 검증, 원격 서버 신뢰 검토가 필수입니다. 한 번 작성한 MCP 서버는 모든 호환 AI 클라이언트에서 재사용할 수 있습니다.
