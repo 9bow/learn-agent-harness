@@ -80,6 +80,14 @@ class HarnessVersionStore {
 
 ## A/B 실험 설계
 
+동일한 작업 표본을 두 하네스에 적용하고, 주 메트릭 차이로 결정을 내립니다.
+
+```text
+                 ┌→ 기준 버전 실행 ─→ 기준 메트릭 ─┐
+동일 작업 표본 ──┤                                ├─→ 차이 비교 → 채택·거부·보류
+                 └→ 실험 버전 실행 ─→ 실험 메트릭 ─┘
+```
+
 ```typescript
 interface Experiment {
   id: string;

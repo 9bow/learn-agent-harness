@@ -11,6 +11,7 @@ estimated_minutes: 35
 references:
   - title: "MCP TypeScript SDK"
     url: https://github.com/modelcontextprotocol/typescript-sdk
+    accessed: "2026-07-24"
   - title: "Model Context Protocol 공식 문서"
     url: https://modelcontextprotocol.io/docs
   - title: "MCP 서버 예제 모음"
@@ -18,6 +19,21 @@ references:
 ---
 
 import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="SDK 세대 확인">
+  2026년 7월 24일 기준 공식 저장소의 v2 SDK는 베타이며, 프로덕션에는 v1.x가 계속 지원됩니다. 이 챕터의 `@modelcontextprotocol/sdk` 예시는 v1.x 기준입니다. v2의 분리 패키지(`@modelcontextprotocol/server`, `@modelcontextprotocol/client`) 예시와 섞지 말고, 설치한 주 버전의 공식 문서를 함께 확인하세요.
+</Aside>
+
+이 장에서 구현할 구성요소의 연결 관계는 다음과 같습니다.
+
+```text
+MCP 클라이언트
+    │  Stdio 또는 Streamable HTTP
+    ▼
+MCP 서버 ── 요청 스키마·인수 검증
+    ├── Tools 핸들러 ── 실제 작업 실행
+    └── Resources 핸들러 ── 읽기 전용 데이터 반환
+```
 
 ## 프로젝트 설정
 
@@ -254,8 +270,7 @@ function authMiddleware(
     });
 }
 
-app.use('/sse', authMiddleware);
-app.use('/messages', authMiddleware);
+app.use('/mcp', authMiddleware);
 ```
 
 <Aside type="tip" title="로컬 vs 원격 서버 선택">

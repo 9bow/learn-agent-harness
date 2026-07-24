@@ -9,8 +9,9 @@ learning_objectives:
   - ArchUnit 스타일의 구조적 제약을 코드로 표현하고 CI에서 강제할 수 있다
 estimated_minutes: 30
 references:
-  - title: "Stripe Engineering Blog - AI Coding at Scale"
-    url: https://stripe.com/blog/engineering
+  - title: "Stripe Sessions 2026 — Developer keynote"
+    url: https://stripe.com/sessions/2026/developer-keynote
+    accessed: "2026-07-24"
   - title: "GitHub Actions Documentation"
     url: https://docs.github.com/en/actions
   - title: "pre-commit - A framework for managing git hooks"
@@ -23,7 +24,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Stripe Minions 워크플로우
 
-Stripe의 "Minions" 시스템은 AI 에이전트 기반 CI/CD의 가장 잘 알려진 사례입니다. 이 시스템은 **주 1,000개 이상의 PR을 자동으로 머지**합니다.
+Stripe는 Sessions 2026 개발자 키노트에서 "Minions"가 **주 1,000개가 넘는 PR을 프로덕션에 전달한다**고 밝혔습니다. Stripe의 설명에는 사람이 리뷰하고 승인하는 단계가 포함되므로 이를 무인 자동 머지로 해석하면 안 됩니다.
 
 워크플로우는 단순합니다:
 
@@ -40,6 +41,15 @@ Stripe의 "Minions" 시스템은 AI 에이전트 기반 CI/CD의 가장 잘 알�
 ```
 
 이 워크플로우의 핵심은 **CI가 에이전트의 품질 게이트** 역할을 한다는 점입니다. 에이전트가 아무리 자신 있게 작성한 코드라도 CI를 통과해야만 PR로 제출됩니다.
+
+각 검증 단계의 책임을 분리하면 실패 원인을 더 빠르게 찾을 수 있습니다.
+
+| 단계 | 실행 시점 | 이 장에서 맡는 역할 |
+|---|---|---|
+| Pre-commit hook | 커밋 전 | 형식, 타입, 관련 테스트의 빠른 확인 |
+| GitHub Actions | PR 생성·갱신 후 | 린트, 테스트, 빌드의 일관된 재검증 |
+| 구조적 제약 테스트 | CI 내부 | 허용된 의존성과 코드 구조 강제 |
+| 인간 리뷰 | CI 통과 후 | 비즈니스 로직과 변경 의도 검토 |
 
 <Aside type="note" title="CI가 곧 하네스">
   CI/CD 파이프라인은 단순한 자동화 도구가 아닙니다. 에이전트 관점에서 CI는 **외부 검증자** 입니다. 에이전트가 자체적으로 판단하지 못하는 문제를 CI가 잡아주는 구조입니다.
