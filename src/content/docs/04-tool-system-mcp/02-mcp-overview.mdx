@@ -11,10 +11,10 @@ estimated_minutes: 25
 references:
   - title: "Model Context Protocol 공식 문서"
     url: https://modelcontextprotocol.io
-  - title: "MCP Specification 2025-06-18"
-    url: https://modelcontextprotocol.io/specification/2025-06-18/index
-  - title: "MCP Transports 2025-06-18"
-    url: https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
+  - title: "MCP Specification 2025-11-25"
+    url: https://modelcontextprotocol.io/specification/2025-11-25
+  - title: "MCP 2026-07-28 release"
+    url: https://blog.modelcontextprotocol.io/posts/2026-07-28/
   - title: "MCP GitHub Repository"
     url: https://github.com/modelcontextprotocol/specification
   - title: "Anthropic - Introducing MCP"
@@ -95,8 +95,8 @@ MCP를 사용하면 서버에 도구를 한 번 정의하면, 호환 클라이�
 | Streamable HTTP | 원격·로컬 HTTP 서버 | 단일 MCP 엔드포인트에서 POST/GET을 사용하고, 필요 시 SSE로 서버 메시지를 스트리밍 |
 | Custom transport | 특수 런타임 | JSON-RPC 메시지와 라이프사이클 요구사항을 보존하는 범위에서 구현 |
 
-<Aside type="note" title="HTTP+SSE 명칭 주의">
-  2025-06-18 MCP 명세 기준 표준 전송은 Stdio와 Streamable HTTP입니다. 과거 2024-11-05 명세의 HTTP+SSE 전송은 하위 호환을 위해 남을 수 있지만, 새 구현에서는 Streamable HTTP를 기준으로 설명하는 편이 정확합니다.
+<Aside type="note" title="명세 버전과 전송을 함께 확인한다">
+  Streamable HTTP는 원격 MCP의 일반적인 선택지지만, 서버·클라이언트가 채택한 명세와 SDK 버전을 함께 확인해야 합니다. 2026-07-28 릴리스는 stateless core, 다중 왕복 요청(MRTR), 헤더 라우팅, 캐시 가능한 목록, 인증 강화와 확장 프레임워크를 추가했습니다. 새 구현은 과거 HTTP+SSE 예제를 그대로 복사하지 말고 목표 배포 환경의 최신 명세와 SDK 문서를 확인합니다.
 </Aside>
 
 ### JSON-RPC 2.0 메시지 구조
@@ -416,11 +416,13 @@ Stdio 방식은 로컬 프로세스이므로 신뢰도가 높습니다. 그러�
   타사 MCP 서버를 사용할 때는 서버가 요청하는 도구 목록을 반드시 검토하세요. 악의적인 서버가 과도한 권한의 Tool을 노출하여 파일 시스템이나 네트워크에 무단 접근할 수 있습니다.
 </Aside>
 
-## 2026년 MCP 변화 관찰 포인트
+## 최신 MCP 변화 관찰 포인트
 
 MCP는 2025년 이후 빠르게 발전하고 있습니다.
 
-- **전송 계층**: 새 구현은 Streamable HTTP와 `MCP-Protocol-Version` 헤더를 기준으로 설계
+- **전송 계층**: 새 구현은 Streamable HTTP와 협상 헤더, 목표 명세 버전을 함께 점검
+- **상태와 라우팅**: stateless core와 헤더 라우팅을 고려해 프록시·로드밸런서 경계를 설계
+- **인증과 확장**: 원격 인증·권한 부여와 확장 기능은 서버가 지원하는 범위만 노출
 - **인증/인가**: OAuth Resource Server, Resource Indicator, Protected Resource Metadata 등 원격 서버 보안 요구사항 강화
 - **사용자 확인 흐름**: Elicitation처럼 서버가 추가 정보를 요청하는 패턴이 표준 기능으로 정리
 - **구조화된 결과**: 도구 결과를 단순 텍스트가 아니라 구조화된 출력·리소스 링크와 함께 전달하는 방향으로 확장

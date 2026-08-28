@@ -13,8 +13,8 @@ references:
     url: https://www.swebench.com/
   - title: "SWE-bench Verified"
     url: https://openai.com/index/introducing-swe-bench-verified/
-  - title: "LangChain Blog - Terminal-Bench Results"
-    url: https://blog.langchain.dev/
+  - title: "Terminal-Bench 2.0"
+    url: https://arxiv.org/abs/2601.11868
   - title: "AgentBench: Evaluating LLMs as Agents"
     url: https://arxiv.org/abs/2308.03688
   - title: "GAIA Benchmark"
@@ -38,7 +38,7 @@ import { Aside } from '@astrojs/starlight/components';
 | **SWE-bench Verified** | 실제 GitHub 이슈 해결 | 코드 수정 후 테스트 통과 | 500개 (인간 검증) | 정적 |
 | **SWE-bench Pro** | 데이터 오염 방지, 다양성 | 더 어려운 실제 이슈 | 미공개 | 정적 |
 | **SWE-bench-Live** | 최신 이슈 (오염 없음) | SWE-bench 동일 | 월별 추가 | 월간 |
-| **Terminal-Bench** | CLI 멀티스텝 워크플로 | 샌드박스 터미널 환경 | 200+ | 정기 |
+| **Terminal-Bench 2.0** | CLI 멀티스텝 워크플로 | 샌드박스 터미널 환경 | 89개 과제 | 버전별 |
 | **AgentBench** | 다차원 에이전트 능력 | 웹, DB, OS, 게임 등 | 1,000+ | 버전별 |
 | **GAIA** | 일반 AI 어시스턴트 | 멀티모달, 멀티스텝 | 450+ | 정적 |
 
@@ -52,30 +52,15 @@ SWE-bench는 실제 오픈소스 프로젝트의 GitHub 이슈를 에이전트�
 
 **SWE-bench-Live** (2025~): 매월 새로운 GitHub 이슈를 추가합니다. 2026년 2월에는 Windows 지원도 추가되었습니다. 데이터 오염 문제를 구조적으로 해결합니다.
 
-<Aside type="tip" title="SWE-bench 점수 해석">
-SWE-bench 점수는 "전체 이슈 중 테스트가 통과된 비율" 입니다. 2025년 기준 최고 성능 에이전트는 Verified에서 약 50~60% 수준입니다. 이 숫자 자체보다 **harness 변경 전후 점수 변화** 가 더 유의미한 지표입니다.
-</Aside>
-
-### 2025~2026 리더보드 현황
-
-2025년 초 Claude 3.5 Sonnet 기반 에이전트들이 SWE-bench Verified에서 49% 전후를 기록하면서 업계에 충격을 주었습니다. 이후 경쟁이 빠르게 심화되었습니다.
-
-| 에이전트 | SWE-bench Verified | 발표 시점 |
-|----------|-------------------|----------|
-| SWE-agent + GPT-4 (초기) | 12.5% | 2024 초 |
-| Claude 3.5 Sonnet 기반 | ~49% | 2025 초 |
-| OpenAI o3 기반 에이전트 | ~71% | 2025 중 |
-| 상위 에이전트 평균 | 55~70% | 2026 초 |
-
-<Aside type="caution" title="점수의 맥락">
-리더보드 최고 점수만 보면 "에이전트가 소프트웨어 엔지니어링을 거의 다 해결했다" 는 인상을 줄 수 있습니다. 그러나 SWE-bench 이슈는 단일 저장소, 단일 이슈 단위입니다. 대규모 리팩토링, 복수 저장소에 걸친 변경, 비기능적 요구사항 같은 실제 업무의 대부분은 여전히 측정 범위 밖입니다.
+<Aside type="tip" title="점수 해석">
+점수는 데이터셋 리비전, 평가 하니스, 모델 스냅샷, 시도 횟수, 시간·비용 예산에 의존합니다. 리더보드 수치를 일반 성능으로 인용하기보다, 고정한 조건과 harness 변경 전후의 차이를 함께 기록하세요.
 </Aside>
 
 ## Terminal-Bench
 
 Stanford와 협력해 개발된 Terminal-Bench는 **샌드박스 CLI 환경** 에서 멀티스텝 워크플로를 평가합니다. 파일 조작, 패키지 설치, 설정 파일 수정, 서비스 시작/중지 등 실제 개발자 작업을 포함합니다.
 
-LangChain이 Terminal Bench 2.0에서 **52.8% → 66.5%** 로 성능을 향상시킨 것은 주목할 만합니다. 이 개선은 모델 교체 없이 **harness만 수정** 해서 달성했고, 순위는 Top 30에서 Top 5로 올랐습니다. Harness 설계가 얼마나 중요한지 보여주는 강력한 증거입니다.
+Terminal-Bench 2.0은 89개의 어려운 터미널 과제로 구성된 버전입니다. 모델·에이전트·도구 버전과 실행 예산이 달라지면 점수도 달라지므로, 특정 기업의 성능 변화나 순위를 harness 일반론의 증거로 인용하지 않습니다. 대신 같은 과제·환경·예산에서 변경 하나만 적용한 실험으로 harness 효과를 확인합니다.
 
 ## AgentBench와 GAIA
 
@@ -107,7 +92,7 @@ LangChain이 Terminal Bench 2.0에서 **52.8% → 66.5%** 로 성능을 향상�
 
 점수 하나만 보는 것은 충분하지 않습니다. 벤치마크 결과를 올바르게 읽으려면 다음 세 가지를 함께 확인해야 합니다.
 
-**절대 점수보다 변화율을 보라.** harness를 수정했을 때 점수가 올랐다면, 그 변화의 원인을 추적하세요. tool 호출 방식 변경인지, 컨텍스트 구성 방식 변경인지, 재시도 로직 변경인지 식별해야 다음 개선 방향을 잡을 수 있습니다. LangChain의 Terminal-Bench 사례처럼 단일 harness 변경이 14% 포인트 이상의 점수 향상을 만들기도 합니다.
+**절대 점수보다 변화와 조건을 함께 보라.** harness를 수정했을 때 점수가 올랐다면, tool 호출 방식·컨텍스트 구성·재시도 로직 중 무엇을 바꿨는지 분리해 기록하세요. 같은 과제 목록, 환경 이미지, 모델 스냅샷, 예산을 고정하지 않은 변화율은 비교 근거가 되기 어렵습니다.
 
 **실패 케이스를 샘플링하라.** 점수가 60%라면 나머지 40%가 왜 실패했는지 무작위로 10~20개를 수동으로 확인하세요. 실패 패턴이 "컨텍스트 부족", "tool 오사용", "잘못된 파일 탐색" 처럼 범주화된다면 harness 개선 포인트가 명확해집니다. 실패 로그를 저장해 두면 이후 재실행 시 같은 케이스가 해결됐는지 빠르게 확인할 수 있습니다.
 

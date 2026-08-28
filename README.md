@@ -18,13 +18,13 @@ S/W Engineer를 위한 Agent Harness 종합 학습 사이트입니다. AI 에이
 ## 커리큘럼
 
 1. Agent Harness 개론: 정의, 핵심 용어, 관련 개념과의 차이
-2. Agentic Loop와 실행 아키텍처: ReAct, Plan-and-Execute, Dual Mode, Multi-Agent
+2. Agentic Loop와 실행 아키텍처: ReAct, Plan-and-Execute, Dual Mode, Multi-Agent, A2A와 Agent Skills
 3. Context Engineering 심화: Write, Select, Compress, Isolate 전략과 메모리 설계
 4. Tool 시스템과 MCP: Tool Registry, Function Calling, MCP 서버와 보안
 5. 안전성과 Guardrails: 권한, 샌드박스, 정책, Human-in-the-loop
 6. 주요 Agent SDK 비교: Claude, OpenAI Agents SDK, LangGraph, AutoGen, CrewAI, Mastra
 7. Harness 직접 구현하기: 아키텍처, Agent Core, Tool Registry, Context Manager, Persistence
-8. 평가와 벤치마크: SWE-bench, Terminal-Bench, tracing, A/B 테스트
+8. 평가와 벤치마크: SWE-bench, Terminal-Bench 2.0, 평가 하니스, tracing, A/B 테스트
 9. 프로덕션 운영과 모범 사례: 로드맵, AGENTS.md, CI/CD, 비용 최적화
 10. 미래 전망과 고급 주제: 장기 메모리, 멀티모달, 분산 에이전트, 커리어 변화
 
