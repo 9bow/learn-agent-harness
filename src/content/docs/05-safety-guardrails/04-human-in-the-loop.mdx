@@ -13,8 +13,8 @@ references:
     url: https://langchain-ai.github.io/langgraph/concepts/human_in_the_loop/
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
-  - title: "Practices for taming AI agents at scale - OpenAI"
-    url: https://openai.com/index/practices-for-taming-ai-agents-at-scale/
+  - title: "Harness engineering - OpenAI"
+    url: https://openai.com/index/harness-engineering/
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -126,11 +126,12 @@ async function requestHumanReview(req: HumanReviewRequest): Promise<Decision> {
 
 function getDefaultDecision(urgency: string): Decision {
   // 긴급도에 따라 타임아웃 기본값 결정
-  // high urgency → 거부 (안전 우선)
-  // low urgency → 승인 (편의 우선)
-  return urgency === 'high' ? { approved: false } : { approved: true };
+  // 응답 부재를 승인으로 간주하지 않음
+  return { approved: false };
 }
 ```
+
+승인은 사용자·도구·대상·인수·만료 시각에 묶어 기록합니다. 승인 후 인수가 바뀌면 재검토하며, 타임아웃·연결 해제·응답 없음은 승인으로 처리하지 않습니다. 승인 전에 읽은 대상 상태가 바뀌지 않았는지도 실행 직전에 확인합니다.
 
 ## 에스컬레이션 정책
 
@@ -141,7 +142,7 @@ function getDefaultDecision(urgency: string): Decision {
 | 트리거 | 방향 | 예시 |
 |---|---|---|
 | 연속 N회 실패 | 승격 (더 많은 개입) | 3번 실패 → Manual 전환 |
-| 연속 M회 성공 | 강등 (더 많은 자율) | 10번 성공 → Auto 허용 |
+| 연속 M회 성공 | 정책 검토 후보 | 성공 사례를 검토한 뒤 명시적으로 승인 범위 조정 |
 | 특정 경로 접근 | 즉시 승격 | /prod/ 접근 → 항상 Manual |
 | 신뢰도 점수 저하 | 즉시 승격 | confidence < 0.5 → 즉시 중단 |
 | 비정상 속도 | 즉시 승격 | 1분에 50개 이상 도구 호출 |
@@ -159,8 +160,8 @@ class EscalationPolicy:
         self.consecutive_failures = 0
         self.consecutive_successes += 1
 
+        # 성공 횟수는 검토 신호이며 승인 범위를 자동 확대하지 않음
         if self.consecutive_successes >= 10:
-            self.current_level = ApprovalLevel.AUTO
             self.consecutive_successes = 0
 
     def on_failure(self):

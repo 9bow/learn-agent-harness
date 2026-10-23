@@ -9,6 +9,8 @@ learning_objectives:
   - 재시도 전략의 종류와 적합한 상황을 구분할 수 있다
 estimated_minutes: 25
 references:
+  - title: "Context engineering lessons from Manus"
+    url: https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
   - title: "Reflexion: Language Agents with Verbal Reinforcement Learning"
     url: https://arxiv.org/abs/2303.11366
   - title: "Self-Refine: Iterative Refinement with Self-Feedback"
@@ -138,7 +140,8 @@ def good_retry(task, context):
 Reflection은 누가 비판하는가에 따라 두 가지로 나뉩니다:
 
 **Self-Reflection**: 같은 에이전트가 자신의 출력을 평가합니다.
-- 장점: 추가 비용 없음, 빠른 반복
+- 장점: 별도 에이전트 구성이 단순함
+- 비용: 같은 모델로 평가해도 추가 추론 호출의 토큰·지연 비용 발생
 - 단점: 동일한 편향이 비판에도 적용될 수 있음
 
 **External Critique**: 별도의 에이전트나 도구가 평가합니다.
@@ -161,7 +164,7 @@ def code_with_test_reflection(task: str) -> str:
 ```
 
 <Aside type="note" title="코드 태스크의 황금 규칙">
-  코드 생성 태스크에서는 테스트 실행이 가장 신뢰할 수 있는 외부 검증 메커니즘입니다. 테스트가 통과하면 에이전트의 자기 평가보다 훨씬 강력한 근거가 됩니다.
+  코드 생성 태스크에서는 테스트 실행이 가장 신뢰할 수 있는 외부 검증 메커니즘입니다. 관련 요구사항을 실제로 검사하는 테스트의 통과는 자기 평가보다 강한 근거입니다. 테스트가 빠뜨린 요구사항까지 충족했다고 판단할 수는 없습니다.
 </Aside>
 
 ## 요약

@@ -10,9 +10,9 @@ learning_objectives:
 estimated_minutes: 25
 references:
   - title: "Anthropic API Pricing"
-    url: https://www.anthropic.com/pricing
+    url: https://platform.claude.com/docs/en/about-claude/pricing
   - title: "Prompt Caching - Anthropic Documentation"
-    url: https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching
+    url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
   - title: "OpenAI API Pricing"
     url: https://openai.com/api/pricing/
 ---
@@ -35,11 +35,11 @@ import { Aside } from '@astrojs/starlight/components';
 
 ### 3단계 모델 계층
 
-| 모델 | 특성 | 적합한 작업 | 상대 비용 |
-|---|---|---|---|
-| **Haiku** | 빠름, 저렴, 간단한 추론 | 분류, 요약, 포맷 변환 | 1x |
-| **Sonnet** | 균형, 표준 코딩 | 일반 코드 작성, 디버깅 | 5x |
-| **Opus** | 느림, 고비용, 깊은 추론 | 아키텍처 설계, 복잡한 분석 | 15x |
+| 모델 계층 | 평가할 작업 | 선택 기준 |
+|---|---|---|
+| **Haiku** | 분류, 요약, 포맷 변환 | 실제 오류율과 입력 길이에 따른 단가 |
+| **Sonnet** | 일반 코드 작성, 디버깅 | 작업당 성공 비용·지연 |
+| **Opus** | 아키텍처 설계, 복잡한 분석 | 추가 추론이 만드는 품질 차이 |
 
 ### 라우팅 로직 구현
 
@@ -81,21 +81,21 @@ function routeTask(task: string, contextSize: number): string {
     }
   }
 
-  return 'claude-sonnet-4-5' // 기본값
+  return 'claude-sonnet-5-5' // 기본값
 }
 
 function modelForComplexity(complexity: TaskComplexity): string {
   const models: Record<TaskComplexity, string> = {
-    simple: 'claude-haiku-4-5',
-    standard: 'claude-sonnet-4-5',
-    complex: 'claude-opus-4-5'
+    simple: 'claude-haiku-5-5',
+    standard: 'claude-sonnet-5-5',
+    complex: 'claude-opus-5-5'
   }
   return models[complexity]
 }
 ```
 
 <Aside type="tip" title="라우팅 규칙 측정">
-  라우팅 규칙을 정하기 전에 먼저 **실제 작업 분포를 측정**하세요. 대부분의 팀에서 단순 작업이 60~70%, 표준 작업이 25~30%, 복잡 작업이 5~10% 정도입니다. 이 비율로 Haiku를 기본 모델로 사용하면 비용을 절반 이하로 줄일 수 있습니다.
+  라우팅 규칙을 정하기 전에 실제 작업 분포와 모델별 실패·재시도율을 측정하세요. 키워드 기반 분류는 실습용이며 복잡도를 보장하지 않습니다. 아래 모델 ID와 가격은 2026-10-23 공식 문서에서 확인한 Claude API 예시입니다. 다른 제공자·지역·서비스 티어에는 별도 요금이 적용됩니다.
 </Aside>
 
 ## KV-Cache 최적화
@@ -104,17 +104,17 @@ KV-cache(Key-Value Cache)는 반복되는 컨텍스트를 캐싱하여 API 비�
 
 ### 원리
 
-```
-일반 요청:
-  시스템 프롬프트 (2,000 토큰) → 매번 전체 처리
-  비용: 2,000 × $0.003/1K = $0.006/요청
+```text
+예시: Claude Sonnet 5.5, 동일한 10,000 입력 토큰을 두 번 사용
+일반 입력 단가: $2 / 1M tokens
+5분 캐시 쓰기: $2.50 / 1M tokens
+캐시 읽기:     $0.10 / 1M tokens
 
-캐시 적용:
-  시스템 프롬프트 첫 요청 → 캐시 저장 (일반 비용)
-  이후 요청 → 캐시 히트 (10% 비용)
-  비용: 2,000 × $0.0003/1K = $0.0006/요청
-→ 10배 비용 절감
+캐시 없음:      2 × 10,000 × $2 / 1M       = $0.040
+캐시 생성·읽기: 10,000 × ($2.50 + $0.10)/1M = $0.026
 ```
+
+이는 반복 prefix의 입력 비용 예시입니다. 출력, 캐시되지 않은 입력과 기타 도구 요금은 별도로 더합니다. 최초 캐시 쓰기는 일반 입력보다 비싸므로 재사용 횟수·TTL·최소 입력 길이를 함께 고려해야 합니다.
 
 ### Anthropic Prompt Caching 적용
 
@@ -129,7 +129,7 @@ async function runWithCache(
   userMessage: string
 ): Promise<string> {
   const response = await client.messages.create({
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-5',
     max_tokens: 4096,
     system: [
       {
@@ -168,7 +168,7 @@ async function runWithCache(
    매 요청마다 동일한 컨텐츠 → 높은 히트율
 
 3. 대화 히스토리 전략
-   오래된 메시지 압축/요약 후 캐시 경계 이전으로 이동
+   압축 시 prefix가 바뀌어 재캐싱되는 비용과 토큰 절감을 비교
 ```
 
 ## 토큰 예산 관리
@@ -236,29 +236,42 @@ interface CostRecord {
   timestamp: Date
   model: string
   taskType: string
-  inputTokens: number
+  inputTokens: number             // 캐시되지 않은 input_tokens
   outputTokens: number
   cacheReadTokens: number
+  cacheWrite5mTokens: number
+  cacheWrite1hTokens: number
   estimatedCost: number
 }
 
-const COST_PER_1K: Record<string, { input: number; output: number; cacheRead: number }> = {
-  'claude-haiku-4-5':  { input: 0.00025, output: 0.00125, cacheRead: 0.000025 },
-  'claude-sonnet-4-5': { input: 0.003,   output: 0.015,   cacheRead: 0.0003 },
-  'claude-opus-4-5':   { input: 0.015,   output: 0.075,   cacheRead: 0.0015 }
+// USD / 1M tokens, Claude API standard pricing, accessed 2026-10-23.
+const COST_PER_1M: Record<string, { input: number; output: number; cacheRead: number }> = {
+  'claude-haiku-5-5':  { input: 0.10, output: 0.50, cacheRead: 0.01 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.10 },
+  'claude-opus-5-5':   { input: 4, output: 20, cacheRead: 0.20 },
 }
 
 function calculateCost(record: Omit<CostRecord, 'estimatedCost'>): number {
-  const rates = COST_PER_1K[record.model]
-  if (!rates) return 0
+  const base = COST_PER_1M[record.model]
+  if (!base) throw new Error(`Missing pricing for ${record.model}`)
+
+  const totalInput = record.inputTokens + record.cacheReadTokens +
+    record.cacheWrite5mTokens + record.cacheWrite1hTokens
+  const rates = record.model === 'claude-haiku-5-5' && totalInput > 100_000
+    ? { input: 0.50, output: 2.50, cacheRead: 0.05 }
+    : base
 
   return (
-    (record.inputTokens / 1000) * rates.input +
-    (record.outputTokens / 1000) * rates.output +
-    (record.cacheReadTokens / 1000) * rates.cacheRead
-  )
+    record.inputTokens * rates.input +
+    record.outputTokens * rates.output +
+    record.cacheReadTokens * rates.cacheRead +
+    record.cacheWrite5mTokens * rates.input * 1.25 +
+    record.cacheWrite1hTokens * rates.input * 2
+  ) / 1_000_000
 }
 ```
+
+Anthropic usage의 `input_tokens`는 캐시 읽기·쓰기 토큰과 별도입니다. 캐시 생성 총량과 5분·1시간 세부량을 동시에 합산하면 이중 과금 계산이 됩니다. 실제 응답의 usage를 위의 서로 배타적인 범주로 매핑합니다. 새 모델·가격을 사용할 때는 가격표와 계산 예제를 함께 갱신합니다.
 
 ### 일별/월별 예산 알림
 

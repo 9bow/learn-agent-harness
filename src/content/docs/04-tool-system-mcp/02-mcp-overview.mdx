@@ -1,6 +1,6 @@
 ---
 title: Model Context Protocol (MCP) 개요
-description: MCP의 명세, 클라이언트/서버 모델, 서버 기능(Tools·Resources·Prompts)과 클라이언트 기능(Sampling·Roots·Elicitation)을 이해합니다.
+description: MCP 2026-07-28의 요청별 메타데이터, 서버 기능, MRTR 정보 요청과 이전 명세의 차이를 이해합니다.
 sidebar:
   order: 2
 learning_objectives:
@@ -11,8 +11,13 @@ estimated_minutes: 25
 references:
   - title: "Model Context Protocol 공식 문서"
     url: https://modelcontextprotocol.io
-  - title: "MCP Specification 2025-11-25"
-    url: https://modelcontextprotocol.io/specification/2025-11-25
+  - title: "MCP Specification 2026-07-28"
+    url: https://modelcontextprotocol.io/specification/2026-07-28
+    accessed: "2026-10-23"
+  - title: "MCP versioning and compatibility"
+    url: https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning
+  - title: "MCP key changes"
+    url: https://modelcontextprotocol.io/specification/2026-07-28/changelog
   - title: "MCP 2026-07-28 release"
     url: https://blog.modelcontextprotocol.io/posts/2026-07-28/
   - title: "MCP GitHub Repository"
@@ -92,7 +97,7 @@ MCP를 사용하면 서버에 도구를 한 번 정의하면, 호환 클라이�
 | 전송 방식 | 사용 시나리오 | 특징 |
 |----------|------------|------|
 | Stdio | 로컬 프로세스 | 클라이언트가 서버를 자식 프로세스로 실행 |
-| Streamable HTTP | 원격·로컬 HTTP 서버 | 단일 MCP 엔드포인트에서 POST/GET을 사용하고, 필요 시 SSE로 서버 메시지를 스트리밍 |
+| Streamable HTTP | 원격·로컬 HTTP 서버 | 단일 MCP 엔드포인트로 POST하고 JSON 또는 요청별 SSE 응답을 수신 |
 | Custom transport | 특수 런타임 | JSON-RPC 메시지와 라이프사이클 요구사항을 보존하는 범위에서 구현 |
 
 <Aside type="note" title="명세 버전과 전송을 함께 확인한다">
@@ -105,12 +110,18 @@ MCP의 모든 통신은 JSON-RPC 2.0 형식을 따릅니다. 요청, 응답, 알
 
 **요청 (Request)**: 클라이언트가 서버에 작업을 요청할 때
 
+다음 요청·응답은 `2026-07-28` 명세 기준입니다. SDK는 버전과 capability 메타데이터를 구성합니다. 직접 JSON-RPC를 구현할 때는 이 필드를 생략하지 않습니다.
+
 ```json
 {
   "jsonrpc": "2.0",
   "id": "req-001",
   "method": "tools/call",
   "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+    },
     "name": "read_file",
     "arguments": {
       "path": "/workspace/src/main.ts"
@@ -126,6 +137,7 @@ MCP의 모든 통신은 JSON-RPC 2.0 형식을 따릅니다. 요청, 응답, 알
   "jsonrpc": "2.0",
   "id": "req-001",
   "result": {
+    "resultType": "complete",
     "content": [
       {
         "type": "text",
@@ -150,20 +162,19 @@ MCP의 모든 통신은 JSON-RPC 2.0 형식을 따릅니다. 요청, 응답, 알
 }
 ```
 
-### 연결 초기화 과정
+### 요청별 버전과 기능
 
-클라이언트와 서버는 연결 시 핸드셰이크를 통해 서로의 기능을 협상합니다.
+`2026-07-28`부터 `initialize`와 `notifications/initialized` 핸드셰이크가 제거됐습니다. 각 요청이 버전과 클라이언트 capability를 전달하며 서버는 요청별로 지원 여부를 판단합니다.
 
 ```
-클라이언트 → 서버: initialize (프로토콜 버전, 클라이언트 기능)
-서버 → 클라이언트: initialize 응답 (서버 기능, 사용 가능한 프리미티브 목록)
-클라이언트 → 서버: initialized (핸드셰이크 완료 확인)
----
-이후 정상 통신 시작
+클라이언트 → 서버: server/discover (선택적 사전 탐색)
+서버 → 클라이언트: 지원 버전, capability, 서버 식별 정보
+클라이언트 → 서버: tools/call + 요청별 버전·capability
+서버 → 클라이언트: resultType: complete 또는 input_required
 ```
 
 <Aside type="note" title="프로토콜 버전 협상">
-  초기화 단계에서 클라이언트와 서버가 지원하는 MCP 프로토콜 버전을 교환합니다. 버전이 호환되지 않으면 연결이 거부됩니다. 이 메커니즘 덕분에 MCP 서버는 이전 버전 클라이언트와의 하위 호환성을 유지할 수 있습니다.
+  `2025-11-25` 이전 명세는 초기화 핸드셰이크를 사용합니다. 구형·신형을 모두 지원하는 구현만 서로 다른 세대 사이에서 폴백할 수 있습니다. 버전 번호만 바꾸면 자동 호환되는 것은 아닙니다. HTTP의 프로토콜 세션과 `Mcp-Session-Id`도 최신 명세에서 제거됐습니다.
 </Aside>
 
 ## MCP 기능 구분
@@ -175,9 +186,8 @@ MCP 기능은 누가 기능을 제공하느냐에 따라 나누어 이해하면 
 | 서버 기능 | Tools | 모델이 실행할 수 있는 함수 |
 | 서버 기능 | Resources | 모델이나 사용자가 읽을 수 있는 데이터 |
 | 서버 기능 | Prompts | 재사용 가능한 워크플로우 템플릿 |
-| 클라이언트 기능 | Sampling | 서버가 클라이언트를 통해 LLM 생성을 요청 |
-| 클라이언트 기능 | Roots | 서버가 접근 가능한 파일·URI 경계를 확인 |
-| 클라이언트 기능 | Elicitation | 서버가 사용자에게 추가 정보를 요청 |
+| 클라이언트 기능 | Elicitation | MRTR을 통해 사용자에게 추가 정보 요청 |
+| 이전 명세 기능 | Sampling, Roots | 2026-07-28에서 폐기 예정으로 지정, 신규 구현에는 추가하지 않음 |
 
 ### 1. Tools (도구)
 
@@ -259,6 +269,7 @@ Resources는 정적 리소스와 동적 리소스 두 종류로 나뉩니다.
 
 ```json
 {
+  "resultType": "complete",
   "messages": [
     {
       "role": "user",
@@ -271,57 +282,37 @@ Resources는 정적 리소스와 동적 리소스 두 종류로 나뉩니다.
 }
 ```
 
-### 4. Sampling (샘플링)
+### 4. 이전 명세의 Sampling과 Roots
 
-서버가 **클라이언트를 통해 LLM을 호출**하는 역방향 메커니즘입니다. MCP 서버가 복잡한 작업 처리 중 LLM의 추론을 활용해야 할 때 사용합니다.
+이전 명세의 Sampling은 서버가 클라이언트에 LLM 생성을 요청하는 기능입니다. Roots는 클라이언트가 공유하는 파일·URI 목록입니다. Roots 자체는 접근을 강제하는 보안 경계가 아니므로 서버가 실제 파일 권한을 검사해야 합니다.
 
-```
-일반적 흐름: 클라이언트 → LLM → 서버 도구 호출
-Sampling:   서버 → 클라이언트 → LLM → 서버로 결과 반환
-```
+`2026-07-28` 명세는 두 기능을 폐기 예정으로 지정했습니다. 신규 구현은 LLM 제공자 API와 직접 연결하거나, 파일·디렉터리를 도구 인수와 서버 설정으로 명시합니다. 기존 기능은 폐기 유예 기간에 동작할 수 있으므로 구형 연결을 분석할 때 구분합니다.
 
-Sampling 요청 메시지 형식입니다.
+### 5. Elicitation과 MRTR
 
-```json
-{
-  "method": "sampling/createMessage",
-  "params": {
-    "messages": [
-      {
-        "role": "user",
-        "content": {
-          "type": "text",
-          "text": "이 함수의 의도를 한 문장으로 설명해 주세요:\n\nfunction calcExpiry(t) { return t + 86400; }"
-        }
-      }
-    ],
-    "maxTokens": 200
-  }
-}
+Elicitation은 서버 작업에 필요한 사용자 정보를 클라이언트가 수집하는 기능입니다. 최신 명세의 MRTR(Multi Round-Trip Requests)은 서버의 역방향 JSON-RPC 요청을 대체합니다.
+
+```text
+클라이언트 → 서버: 원래 도구 요청
+서버 → 클라이언트: resultType: input_required + inputRequests
+클라이언트: 사용자 입력 또는 승인된 정보를 수집
+클라이언트 → 서버: 원래 요청을 inputResponses와 함께 재시도
+서버 → 클라이언트: resultType: complete
 ```
 
-<Aside type="note" title="Sampling의 의미">
-  Sampling은 MCP 서버가 단순한 도구 제공자를 넘어 **능동적 참여자**가 될 수 있게 합니다. 예를 들어 코드 분석 서버가 LLM에게 "이 함수의 의도를 파악해 달라"고 요청할 수 있습니다.
-</Aside>
+사용자 정보 요청이 실제 작업의 실행 승인과 같은 뜻은 아닙니다. 호스트는 민감 정보, 외부 전송, 상태 변경에 대한 권한을 별도로 검사합니다.
 
-### 5. Roots (루트)
+## 기능 선택 가이드
 
-Roots는 서버가 작업 가능한 URI나 파일 시스템 경계를 클라이언트에게 확인하는 메커니즘입니다. 파일 시스템 서버처럼 로컬 경로를 다루는 MCP 서버에서는 "어디까지 읽고 써도 되는가"를 명확히 하는 데 중요합니다.
+| 상황 | 사용할 기능 |
+|------|-------------|
+| 호스트가 URI로 자료를 선택해 읽기 | Resources |
+| 모델이 검색·조회·변경을 선택해 실행 | Tools |
+| 사용자가 재사용 워크플로우를 선택 | Prompts |
+| 작업 중 사용자 정보가 추가로 필요 | Elicitation + MRTR |
+| 장기 작업의 상태·결과 조회 | Tasks 확장, 양쪽 지원 확인 |
 
-### 6. Elicitation (정보 요청)
-
-Elicitation은 서버가 작업 도중 사용자 입력이 더 필요할 때 클라이언트를 통해 추가 정보를 요청하는 기능입니다. 예를 들어 CRM MCP 서버가 고객 레코드를 수정하기 전에 "어느 고객을 의미하는가"를 사용자에게 확인하도록 요청할 수 있습니다.
-
-## 프리미티브 선택 가이드
-
-| 상황 | 사용할 프리미티브 |
-|------|----------------|
-| 파일 읽기, 검색, 조회 | Resources |
-| 파일 쓰기, API 호출, 상태 변경 | Tools |
-| 표준화된 워크플로우 요청 | Prompts |
-| 서버에서 LLM 추론이 필요 | Sampling |
-| 서버의 파일·URI 접근 경계 확인 | Roots |
-| 사용자에게 추가 입력 요청 | Elicitation |
+읽기 전용 검색도 Tool로 제공할 수 있습니다. Tools와 Resources의 차이는 쓰기 여부만이 아니라 모델이 호출하는 작업인지, 호스트가 선택하는 자료인지에 있습니다.
 
 ## MCP 서버 구체 예시
 
@@ -346,25 +337,11 @@ Elicitation은 서버가 작업 도중 사용자 입력이 더 필요할 때 클
 
 등록 후 Claude는 `/Users/user/Documents` 하위 파일을 읽고 쓸 수 있습니다.
 
-### PostgreSQL 서버
+### 데이터베이스 서버
 
-데이터베이스를 MCP Resource로 노출합니다. LLM이 직접 SQL을 실행하는 대신, 서버가 안전하게 쿼리를 중개합니다.
+데이터베이스 MCP 서버는 스키마를 Resource로, 제한된 조회를 Tool로 노출할 수 있습니다. 과거 예제 패키지인 `@modelcontextprotocol/server-postgres`를 신규 기본값으로 설치하기보다, 관리 주체·업데이트·접근 범위를 확인한 서버를 선택합니다. 공식 예제 저장소의 보관된 구현은 현재 운영 지원을 뜻하지 않습니다.
 
-```json
-{
-  "mcpServers": {
-    "postgres": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-postgres"],
-      "env": {
-        "POSTGRES_URL": "postgresql://localhost/mydb"
-      }
-    }
-  }
-}
-```
-
-이 서버는 `postgres://mydb/tables` 같은 Resource URI로 스키마 정보를 노출하고, `query` Tool로 SELECT 쿼리를 실행합니다.
+DB 계정의 실제 권한도 읽기 전용으로 제한하고, 허용 스키마·조회 시간·결과 행 수를 서버에서 검사합니다. 도구 설명에 “SELECT만 허용”이라고 쓰는 것으로 DB 권한이 제한되지는 않습니다.
 
 ## MCP 보안 고려 사항
 
@@ -389,21 +366,20 @@ exec_server_tools = [run_test, run_lint]  # 별도 승인 필요
 Tool의 inputSchema만으로는 악의적인 입력을 막기 어렵습니다. 서버 내부에서 추가 검증을 수행합니다.
 
 ```python
+from pathlib import Path
+
+ALLOWED_BASE = Path("/workspace").resolve(strict=True)
+
 def read_file(path: str) -> str:
-    # Path traversal 공격 방지
-    resolved = os.path.realpath(path)
-    allowed_base = os.path.realpath("/workspace")
-
-    if not resolved.startswith(allowed_base):
+    resolved = (ALLOWED_BASE / path).resolve(strict=True)
+    if not resolved.is_relative_to(ALLOWED_BASE):
         raise PermissionError(f"허용되지 않는 경로: {path}")
-
-    with open(resolved) as f:
-        return f.read()
+    return resolved.read_text()
 ```
 
 ### 원격 서버의 신뢰 문제
 
-Stdio 방식은 로컬 프로세스이므로 신뢰도가 높습니다. 그러나 Streamable HTTP로 원격 MCP 서버에 연결할 때는 추가 보안 조치가 필요합니다.
+Stdio 서버도 호스트 권한으로 실행되는 프로그램이므로 설치 출처와 파일·네트워크 권한을 검토합니다. Streamable HTTP 서버에는 TLS와 인증·인가, Host·Origin 검증도 적용합니다.
 
 | 위협 | 완화 전략 |
 |------|---------|
@@ -418,19 +394,16 @@ Stdio 방식은 로컬 프로세스이므로 신뢰도가 높습니다. 그러�
 
 ## 최신 MCP 변화 관찰 포인트
 
-MCP는 2025년 이후 빠르게 발전하고 있습니다.
+`2026-07-28`의 요청은 연결 세션에 의존하지 않습니다. 여러 호출에 걸친 상태는 서버가 발급한 작업 핸들을 도구 인수로 전달해 관리합니다. 서버 알림 구독은 `subscriptions/listen`을 사용합니다.
 
-- **전송 계층**: 새 구현은 Streamable HTTP와 협상 헤더, 목표 명세 버전을 함께 점검
-- **상태와 라우팅**: stateless core와 헤더 라우팅을 고려해 프록시·로드밸런서 경계를 설계
-- **인증과 확장**: 원격 인증·권한 부여와 확장 기능은 서버가 지원하는 범위만 노출
-- **인증/인가**: OAuth Resource Server, Resource Indicator, Protected Resource Metadata 등 원격 서버 보안 요구사항 강화
-- **사용자 확인 흐름**: Elicitation처럼 서버가 추가 정보를 요청하는 패턴이 표준 기능으로 정리
-- **구조화된 결과**: 도구 결과를 단순 텍스트가 아니라 구조화된 출력·리소스 링크와 함께 전달하는 방향으로 확장
+목록과 리소스 응답의 `ttlMs`·`cacheScope`는 클라이언트 캐시의 유효 기간과 공유 범위를 지정합니다. 모든 성공 결과에는 `resultType`이 있으며, Tasks는 코어의 실험 기능에서 `io.modelcontextprotocol/tasks` 확장으로 이동했습니다.
 
-<Aside type="tip" title="MCP 생태계">
-  MCP 명세는 빠르게 개정됩니다. 서버를 만들 때는 "현재 동작하는 SDK 예제"뿐 아니라 해당 SDK가 목표로 하는 프로토콜 버전과 전송 방식을 함께 확인하세요.
+원격 인가는 OAuth Resource Server, Resource Indicator, Protected Resource Metadata를 함께 구현합니다. 재연결로 끊긴 변경 요청을 다시 실행할 때는 작업 ID로 중복 효과를 방지합니다.
+
+<Aside type="tip" title="명세와 SDK를 함께 고정">
+  프로토콜 버전, SDK 주 버전, 실제 상대 서버의 지원 범위를 함께 기록하세요. 다음 실습은 2026-07-28을 구현하는 TypeScript SDK v2 기준입니다.
 </Aside>
 
 ## 요약
 
-MCP는 LLM과 외부 도구 통합의 공통 표준입니다. JSON-RPC 2.0 기반으로 동작하며 표준 전송 계층은 Stdio와 Streamable HTTP입니다. 서버는 Tools, Resources, Prompts를 제공하고, 클라이언트는 Sampling, Roots, Elicitation 같은 기능을 제공할 수 있습니다. 보안 측면에서는 최소 권한 원칙, 입력 검증, 원격 서버 신뢰 검토가 필수입니다. 한 번 작성한 MCP 서버는 모든 호환 AI 클라이언트에서 재사용할 수 있습니다.
+MCP는 LLM과 외부 도구 통합의 공통 표준입니다. JSON-RPC 2.0 기반으로 동작하며 표준 전송 계층은 Stdio와 Streamable HTTP입니다. 서버는 Tools, Resources, Prompts를 제공하고, 추가 정보는 MRTR로 교환합니다. Sampling과 Roots는 폐기 예정이며 장기 작업은 Tasks 확장으로 분리됩니다. 보안 측면에서는 최소 권한 원칙, 입력 검증, 원격 서버 신뢰 검토가 필수입니다. 한 번 작성한 MCP 서버는 모든 호환 AI 클라이언트에서 재사용할 수 있습니다.

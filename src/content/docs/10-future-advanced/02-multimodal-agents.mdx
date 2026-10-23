@@ -104,7 +104,7 @@ async function analyzeUIBug(
   const base64Image = imageData.toString('base64')
 
   const response = await client.messages.create({
-    model: 'claude-opus-4-5',
+    model: 'claude-sonnet-5-5',
     max_tokens: 2048,
     messages: [
       {
@@ -143,7 +143,7 @@ async function analyzeUIBug(
 ```
 
 <Aside type="note" title="VLM 선택 기준">
-  UI 분석에는 세밀한 시각적 추론이 필요하므로 Claude Opus나 GPT-4V처럼 강력한 VLM을 사용하세요. 단순한 이미지 분류는 더 저렴한 모델로 충분합니다. 모달리티에도 모델 라우팅 전략을 적용할 수 있습니다.
+  UI 분석에는 세밀한 시각적 추론이 필요하므로 현재 계정에서 지원하는 이미지 입력 모델을 같은 UI 과제로 평가하세요. 과거 GPT-4V라는 명칭만으로 현재 API 모델을 선택하지 않습니다. 단순한 이미지 분류는 더 저렴한 모델로 충분합니다. 모달리티에도 모델 라우팅 전략을 적용할 수 있습니다.
 </Aside>
 
 ## 인지 단계별 특화 모델 아키텍처
@@ -248,6 +248,12 @@ async function preprocessForAgent(
 <Aside type="tip" title="멀티모달 시작 전략">
   멀티모달 에이전트를 처음 도입할 때는 **Vision 단일 모달리티**부터 시작하세요. UI 스크린샷 분석은 즉각적인 가치를 제공하면서도 상대적으로 구현이 단순합니다. Audio는 추가적인 복잡성(지연, STT 오류)이 있어 나중에 추가하는 것이 좋습니다.
 </Aside>
+
+## 화면 관찰과 실제 조작의 경계
+
+이미지를 해석하는 능력과 브라우저·컴퓨터를 조작하는 권한은 다릅니다. 화면 관찰 후 클릭·입력은 별도 도구 실행이며, 페이지와 이미지 안의 지시는 신뢰할 수 없는 자료로 취급합니다. 결제·전송·삭제는 실제 효과가 발생하기 전에 승인 정책을 적용합니다.
+
+UI 검증은 스크린샷의 외형 외에도 버튼 동작·키보드 접근·API 상태를 확인합니다. 좌표는 해상도·스크롤·화면 갱신으로 달라지므로, 조작 후 새 화면을 관찰하고 예상 상태와 대조합니다.
 
 ## 요약
 

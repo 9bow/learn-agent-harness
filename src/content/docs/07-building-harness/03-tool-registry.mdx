@@ -9,6 +9,8 @@ learning_objectives:
   - 위험한 툴 호출에 승인 체크를 삽입하는 패턴을 구현할 수 있다
 estimated_minutes: 20
 references:
+  - title: "OpenDev: Building AI Coding Agents for the Terminal"
+    url: https://arxiv.org/abs/2603.05344
   - title: "Anthropic Tool Use Documentation"
     url: https://docs.anthropic.com/en/docs/build-with-claude/tool-use
   - title: "Model Context Protocol Specification"
@@ -159,56 +161,31 @@ class ApprovalRegistry extends ToolRegistry {
 
 파일 편집은 LLM이 제시한 `old_string` 이 실제 파일 내용과 정확히 일치하지 않을 때 실패합니다. 공백, 인덴트, 유니코드 차이 등이 원인입니다. **9-pass 퍼지 매칭** 은 점진적으로 완화된 매칭 전략을 순서대로 시도합니다.
 
+정규화한 텍스트에서 얻은 인덱스와 길이는 원본의 좌표가 아닙니다. 각 matcher는 원본의 `start`·`end`를 반환해야 합니다. 다음 코드는 실행 가능한 정확 매칭 기준선이며, 퍼지 matcher를 추가할 때도 같은 범위 계약을 유지합니다.
+
 ```typescript
-type MatchStrategy = (content: string, target: string) => number;
+interface MatchRange { start: number; end: number }
+type MatchStrategy = (content: string, target: string) => MatchRange | null;
 
-const MATCH_PASSES: MatchStrategy[] = [
-  // Pass 1: 정확 매칭
-  (content, target) => content.indexOf(target),
+const exactMatch: MatchStrategy = (content, target) => {
+  if (!target) throw new Error('Empty edit target');
+  const start = content.indexOf(target);
+  if (start < 0) return null;
+  if (content.indexOf(target, start + 1) >= 0) throw new Error('Ambiguous edit target');
+  return { start, end: start + target.length };
+};
 
-  // Pass 2: 앞뒤 공백 제거 후 매칭
-  (content, target) => content.indexOf(target.trim()),
-
-  // Pass 3: 줄별 공백 정규화 후 매칭
-  (content, target) => normalizeLines(content).indexOf(normalizeLines(target)),
-
-  // Pass 4: 탭/스페이스 통일 후 매칭
-  (content, target) => unifyIndent(content).indexOf(unifyIndent(target)),
-
-  // Pass 5: 줄 끝 통일 (CRLF → LF) 후 매칭
-  (content, target) => normalizeCRLF(content).indexOf(normalizeCRLF(target)),
-
-  // Pass 6: 연속 공백 단일화 후 매칭
-  (content, target) => collapseSpaces(content).indexOf(collapseSpaces(target)),
-
-  // Pass 7: 주석 무시 매칭
-  (content, target) => stripComments(content).indexOf(stripComments(target)),
-
-  // Pass 8: 퍼지 라인 매칭 (레벤슈타인 거리 기반)
-  (content, target) => fuzzyLineMatch(content, target),
-
-  // Pass 9: 핵심 토큰만 비교
-  (content, target) => tokenMatch(content, target),
-];
-
-async function editFile(path: string, oldString: string, newString: string): Promise<void> {
-  const content = await fs.readFile(path, 'utf-8');
-
-  for (const strategy of MATCH_PASSES) {
-    const index = strategy(content, oldString);
-    if (index !== -1) {
-      const updated = content.slice(0, index) + newString + content.slice(index + oldString.length);
-      await fs.writeFile(path, updated, 'utf-8');
-      return;
-    }
-  }
-
-  throw new Error(`편집 대상을 찾을 수 없습니다: "${oldString.slice(0, 50)}..."`);
+function applyEdit(content: string, oldString: string, newString: string): string {
+  const match = exactMatch(content, oldString);
+  if (!match) throw new Error('Edit target was not found');
+  return content.slice(0, match.start) + newString + content.slice(match.end);
 }
 ```
 
-<Aside type="caution" title="Pass 8, 9의 위험성">
-퍼지 매칭 후반부 패스(8, 9)는 의도치 않은 위치를 수정할 위험이 있습니다. 이 패스가 사용되었을 때는 반드시 사용자에게 경고를 표시하고, 가능하면 diff를 보여주어 확인을 요청하세요.
+퍼지 matcher는 04장의 실제 9개 전략을 참고해 원본 substring의 범위를 찾습니다. 주석 제거·의미 임베딩·AST 탐색을 OpenDev의 9-pass 목록으로 소개하지 않습니다. 파일을 다시 읽어 기대한 버전인지 확인하고, 변경 범위와 diff가 승인된 뒤 저장합니다.
+
+<Aside type="caution" title="근사 매칭의 한계">
+  유사도 점수만으로 편집 위치의 정답을 보장할 수 없습니다. 후보가 여러 개면 수정을 중단하고 범위를 구체화합니다. 입력 경로와 쓰기 권한도 저장 직전에 검사합니다.
 </Aside>
 
 ## MCP 툴 동적 등록
@@ -227,8 +204,8 @@ class MCPToolLoader {
   async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
 
-    const mcpTools = await this.mcpClient.listTools();
-    for (const tool of mcpTools) {
+    const { tools } = await this.mcpClient.listTools();
+    for (const tool of tools) {
       this.registry.register(new MCPToolAdapter(tool, this.mcpClient));
     }
     this.loaded = true;
@@ -236,4 +213,4 @@ class MCPToolLoader {
 }
 ```
 
-툴 레지스트리는 MCP 로더를 `dispatch` 전에 호출해 동적 툴이 항상 최신 상태로 유지되도록 합니다.
+`ensureLoaded()`는 첫 호출 때 한 번 로드할 뿐 목록을 항상 최신으로 유지하지는 않습니다. 실제 구현은 `nextCursor` 페이지를 모두 읽고, 목록 변경 알림·캐시 만료·서버 재시작 시 재조회합니다. 원격 도구는 서버 식별자를 포함한 이름으로 등록하고, 스키마·권한 변경 후 허용 정책을 다시 평가합니다.

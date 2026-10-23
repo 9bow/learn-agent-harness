@@ -187,7 +187,7 @@ class SubAgentFactory {
 ```typescript
 // 의존성 조립
 const deps: AgentDependencies = {
-  llmClient: new AnthropicClient({ model: 'claude-opus-4-5' }),
+  llmClient: new AnthropicClient({ model: 'claude-opus-5-5' }),
   toolRegistry: new ToolRegistry([
     new ReadFileTool(),
     new WriteFileTool(),

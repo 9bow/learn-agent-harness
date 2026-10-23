@@ -1,6 +1,6 @@
 ---
 title: A/B 테스트와 반복 개선
-description: Harness 버전 관리, 실험 설계, Manus의 SGD 접근법을 활용한 데이터 기반 반복 개선 주기를 다룹니다.
+description: Harness 버전 관리, 실험 설계, Manus의 반복 최적화 접근법을 활용한 데이터 기반 반복 개선 주기를 다룹니다.
 sidebar:
   order: 4
 learning_objectives:
@@ -9,6 +9,8 @@ learning_objectives:
   - 메트릭 기반 개선 주기를 운영해 지속적으로 성능을 향상시킬 수 있다
 estimated_minutes: 20
 references:
+  - title: "Context engineering lessons from Manus"
+    url: https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
   - title: "Statistical Significance in A/B Testing"
@@ -25,7 +27,7 @@ Harness를 "설정 파일" 처럼 다루면 개선이 느려집니다. Harness�
 
 ## Manus의 SGD 접근법
 
-Manus(AI 에이전트 플랫폼)는 harness 최적화에 **SGD(Stochastic Gradient Descent)** 에 비유한 접근법을 사용합니다. 수학적 SGD가 아니라, 철학적 유사성을 차용한 것입니다.
+Manus(AI 에이전트 플랫폼)는 harness 최적화에 **SGD(Stochastic Graduate Descent)** 라고 농담처럼 부르는 반복 최적화 접근법을 사용합니다. 수학적 SGD가 아니라, 철학적 유사성을 차용한 것입니다.
 
 ```
 Manus SGD 접근법:
@@ -131,14 +133,17 @@ async function runExperiment(experiment: Experiment): Promise<ExperimentResult> 
     control,
     treatment,
     primaryMetricDiff: diff,
-    recommendation: diff > 0.02 ? 'adopt' : diff < -0.02 ? 'reject' : 'inconclusive',
+    // 점추정만으로 채택하지 않고 신뢰구간·안전성 검토를 기다림
+    recommendation: 'inconclusive',
   };
 }
 ```
 
 <Aside type="tip" title="샘플 크기 기준">
-성공률 기준으로 5%p 차이를 95% 신뢰수준에서 감지하려면 약 **200개 샘플** 이 필요합니다. 빠른 반복을 위해 50개 샘플로 먼저 실험하되, 유망한 변경은 반드시 더 큰 샘플로 검증하세요.
+표본 수는 기준 성공률, 최소 감지 효과, 검정력, 유의수준과 짝지은 설계 여부에 따라 달라집니다. 200개로 5%p 차이를 항상 검출할 수는 없습니다. 같은 작업의 두 결과를 짝지어 분석하고 신뢰구간을 보고합니다. 같은 저장소·사용자의 여러 작업이 서로 상관되면 그 단위로 묶어 불확실성을 추정합니다.
 </Aside>
+
+실험마다 격리된 작업 환경을 복원해 A의 파일 변경·캐시·메모리가 B에 누출되지 않도록 합니다. 반복 확인 후 가장 좋은 결과만 고르는 선택 편향을 피하려면 검증용 과제와 중단 기준을 사전에 정합니다.
 
 ## 메트릭 기반 개선 주기
 
@@ -152,7 +157,7 @@ Week 1:
 
 Week 2:
   Day 1:   실험 결과 분석 → 채택/거부 결정
-  Day 2-3: 채택된 경우: 200개 샘플 검증 실험
+  Day 2-3: 사전에 정한 표본·검정력으로 검증 실험
   Day 4:   프로덕션 배포 또는 다음 가설로 전환
   Day 5:   회고: 무엇을 배웠는가?
 ```

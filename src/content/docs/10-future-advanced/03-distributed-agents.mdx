@@ -9,6 +9,9 @@ learning_objectives:
   - 중앙화와 분산화 사이의 트레이드오프를 평가하고 선택할 수 있다
 estimated_minutes: 25
 references:
+  - title: "A2A specification"
+    url: https://a2a-protocol.org/latest/specification/
+    accessed: "2026-10-23"
   - title: "Microservices Architecture - Martin Fowler"
     url: https://martinfowler.com/articles/microservices.html
   - title: "Event-Driven Architecture Patterns - AWS"
@@ -246,6 +249,16 @@ class AgentOrchestrator {
 <Aside type="caution" title="분산 시스템의 복잡성">
   분산 에이전트 시스템은 단일 에이전트보다 훨씬 복잡합니다. 네트워크 지연, 부분 실패, 이벤트 순서 보장, 중복 처리 방지 등 분산 시스템 고유의 문제가 모두 발생합니다. **정말 필요할 때만** 분산 아키텍처를 선택하세요. 대부분의 팀은 단일 또는 소수의 에이전트로 충분합니다.
 </Aside>
+
+## A2A와 MCP의 역할 구분
+
+MCP는 호스트가 외부 도구·리소스를 사용하는 인터페이스입니다. A2A는 독립 에이전트 사이에서 메시지·작업 상태·산출물을 교환하는 계약입니다. Agent Card로 기능과 연결 정보를 발견해도 해당 에이전트의 실행 권한이 자동으로 부여되지는 않습니다.
+
+A2A 1.0은 Agent Card의 `supportedInterfaces`에 전송·프로토콜 버전을 기술하고 요청의 `A2A-Version`으로 의미를 선택합니다. 0.3의 `kind` 기반 메시지와 1.0의 표현을 섞지 말고 SDK·서버의 지원 버전을 확인합니다.
+
+서비스 경계에는 인증 주체·사용자별 권한·작업 ID·취소·타임아웃·재시도 계약을 둡니다. 네트워크 재시도로 메시지가 다시 전달될 수 있으므로 변경 도구는 같은 작업 ID를 두 번 처리해도 효과가 중복되지 않도록 설계합니다. 메시지 버스의 저장만으로 정확히 한 번의 외부 효과가 보장되지는 않습니다.
+
+다음 스케일링 코드는 배포 구조 예시입니다. 실제 프로토콜 연결에는 서버·클라이언트가 지원하는 A2A 버전과 전송을 함께 고정합니다.
 
 ## 스케일링 패턴
 

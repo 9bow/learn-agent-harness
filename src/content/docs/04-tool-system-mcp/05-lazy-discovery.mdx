@@ -44,15 +44,15 @@ import { Aside } from '@astrojs/starlight/components';
 | 컨텍스트 사용 | 전체 도구 목록 | 관련 도구만 |
 | 발견 지연 | 없음 | 검색 1회 지연 |
 | 적합한 규모 | 도구 10개 이하 | 도구 20개 이상 |
-| 캐시 친화성 | 낮음 (도구 변경 시 캐시 파괴) | 높음 (시스템 프롬프트 안정) |
+| 캐시 친화성 | 고정 목록은 prefix 재사용에 유리 | 선택 목록 변경에 따른 재캐싱 비용 평가 |
 
 <Aside type="note" title="임계점">
-  도구가 **20개 이하**라면 Eager Loading이 단순하고 효과적입니다. 그 이상이면 Lazy Discovery의 복잡성이 절감 효과를 정당화합니다.
+  도구 개수 20은 실습용 구분입니다. 실제 임계점은 스키마 토큰 수·정확도·발견 지연·캐시 적중률을 측정해 정합니다. Lazy Loading 중 도구 집합이 바뀌면 prefix 캐시에 영향을 줄 수 있습니다.
 </Aside>
 
 ## 키워드 점수 기반 도구 검색
 
-MCP의 `listTools`는 전체 도구 목록을 반환합니다. Lazy Discovery는 이 목록을 모두 로드하지 않고, **현재 태스크와 관련성이 높은 도구만** 검색합니다.
+MCP의 `listTools`는 도구 메타데이터의 한 페이지를 반환할 수 있습니다. 전체 검색 색인을 만들 때는 `nextCursor`를 따라 모든 페이지를 읽습니다. Lazy Discovery는 이 목록을 모두 로드하지 않고, **현재 태스크와 관련성이 높은 도구만** 검색합니다.
 
 ```typescript
 interface ToolMetadata {

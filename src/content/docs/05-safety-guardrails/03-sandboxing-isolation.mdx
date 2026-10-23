@@ -11,6 +11,8 @@ estimated_minutes: 25
 references:
   - title: "E2B - Code Execution for AI Agents"
     url: https://e2b.dev/docs
+  - title: "Python pathlib real paths"
+    url: https://docs.python.org/3/library/pathlib.html
   - title: "Docker security - official docs"
     url: https://docs.docker.com/engine/security/
   - title: "Building effective agents - Anthropic"
@@ -36,7 +38,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ### 스키마 레벨 격리
 
-에이전트에게 제공하는 **도구 목록 자체에서 위험 도구를 제거**합니다. 에이전트는 해당 도구의 존재를 알지 못하므로 호출 시도 자체가 불가능합니다.
+에이전트에게 제공하는 **도구 목록 자체에서 위험 도구를 제거**합니다. 모델이 정상적으로 선택할 도구의 범위를 줄입니다. 모델이 임의 이름을 출력하거나 다른 도구를 통해 같은 효과를 요청할 수 있으므로 디스패처가 허용 목록을 다시 검사합니다.
 
 ```typescript
 // 읽기 전용 에이전트를 위한 도구 스키마
@@ -78,24 +80,22 @@ def execute_tool(tool_name: str, params: dict, context: AgentContext) -> Any:
 ### 허용 경로 화이트리스트
 
 ```python
-ALLOWED_READ_PATHS = ["/workspace/src", "/workspace/tests"]
-ALLOWED_WRITE_PATHS = ["/workspace/src", "/workspace/output"]
-FORBIDDEN_PATHS = ["/etc", "/sys", "/proc", "/home", "~/.ssh"]
+from pathlib import Path
 
-def validate_path(path: str, operation: str) -> None:
-    resolved = os.path.realpath(path)  # symlink 해결
+ALLOWED_READ_PATHS = [Path("/workspace/src"), Path("/workspace/tests")]
+ALLOWED_WRITE_PATHS = [Path("/workspace/src"), Path("/workspace/output")]
 
-    # 금지 경로 확인
-    for forbidden in FORBIDDEN_PATHS:
-        if resolved.startswith(forbidden):
-            raise SecurityError(f"금지된 경로: {path}")
-
-    # 쓰기 작업 화이트리스트 확인
-    if operation == "write":
-        allowed = any(resolved.startswith(p) for p in ALLOWED_WRITE_PATHS)
-        if not allowed:
-            raise SecurityError(f"쓰기 불가 경로: {path}")
+def validate_path(path: str, operation: str) -> Path:
+    if operation not in {"read", "write"}:
+        raise PermissionError("Unsupported operation")
+    resolved = Path(path).expanduser().resolve()
+    roots = ALLOWED_WRITE_PATHS if operation == "write" else ALLOWED_READ_PATHS
+    if not any(resolved.is_relative_to(root.resolve(strict=True)) for root in roots):
+        raise PermissionError(f"허용되지 않는 경로: {path}")
+    return resolved
 ```
+
+문자열 `startswith('/workspace/src')`는 `/workspace/src-other`도 허용하므로 경로 경계를 검사해야 합니다. 실제 파일 연산에는 검사한 반환 경로를 사용합니다. 동시 변경 가능한 링크는 검사 후 바뀔 수 있으므로 격리된 마운트·OS 권한도 함께 적용합니다.
 
 ### Chroot / 바인드 마운트
 
@@ -137,6 +137,8 @@ def safe_exec(command: str) -> str:
     return result.stdout[:10_000]
 ```
 
+허용 실행 파일에 `python`·`node`를 넣으면 해당 인터프리터가 임의 파일·네트워크 접근을 할 수 있습니다. `shell=False`와 실행 파일 목록은 셸 문자열 주입을 줄일 뿐, 코드의 효과를 제한하는 샌드박스가 아닙니다. 읽기·쓰기·네트워크 정책은 실행 환경에서 강제합니다.
+
 ## 네트워크 격리
 
 | 격리 수준 | 구현 방법 | 허용 범위 |
@@ -171,11 +173,16 @@ docker run --rm \
   --memory 512m \
   --cpus 1 \
   --network none \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
+  --pids-limit 128 \
   --read-only \
   --tmpfs /tmp:size=100m \
   -v $(pwd)/workspace:/workspace:rw \
   agent-sandbox:latest
 ```
+
+컨테이너는 커널을 공유하며 구성과 마운트에 따라 호스트에 영향을 줄 수 있습니다. 호스트 루트·Docker 소켓·운영 자격 증명을 마운트하지 않고, 불신 코드는 위협 모델에 맞는 별도 VM·관리형 격리 환경도 검토합니다.
 
 ## E2B — 관리형 샌드박스 서비스
 

@@ -10,18 +10,18 @@ learning_objectives:
 estimated_minutes: 25
 references:
   - title: "AGENTS.md - OpenAI Codex Documentation Pattern"
-    url: https://openai.com/index/codex-agents-md/
+    url: https://learn.chatgpt.com/docs/agent-configuration/agents-md
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
-  - title: "Practices for taming AI agents at scale - OpenAI"
-    url: https://openai.com/index/practices-for-taming-ai-agents-at-scale/
+  - title: "Harness engineering - OpenAI"
+    url: https://openai.com/index/harness-engineering/
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 ## 에이전트에게 보이지 않으면 존재하지 않는다
 
-Slack 채널에 중요한 아키텍처 결정을 올려놓았습니까? Confluence에 코딩 컨벤션을 정리해 두었습니까? 이 모든 정보는 **에이전트에게 존재하지 않습니다**.
+Slack 채널에 중요한 아키텍처 결정을 올려놓았습니까? Confluence에 코딩 컨벤션을 정리해 두었습니까? 연결된 검색·MCP 도구와 접근 권한이 없다면 에이전트는 그 내용을 읽을 수 없습니다.
 
 에이전트는 컨텍스트 윈도우에 주입된 정보만을 알고 있습니다. 아무리 중요한 규칙이라도 에이전트가 읽을 수 있는 파일에 없다면, 에이전트는 그 규칙을 모르는 채로 작업합니다.
 
@@ -40,7 +40,7 @@ Slack 채널에 중요한 아키텍처 결정을 올려놓았습니까? Confluen
 ```
 
 <Aside type="note" title="핵심 원칙">
-  에이전트는 레포지토리 밖을 볼 수 없습니다. **지식의 단일 소스는 레포지토리**입니다. 인간이 알고 있는 암묵지(tacit knowledge)를 명시적 문서로 전환하는 것이 Harness Engineering의 핵심 작업 중 하나입니다.
+  에이전트가 접근 가능한 연결 도구가 있으면 저장소 밖의 정보도 읽을 수 있습니다. 작업에 필수적인 규칙과 명령은 저장소에서 발견 가능하게 만들고, 외부 지식은 출처·권한·갱신 시점을 명시합니다. 인간이 알고 있는 암묵지(tacit knowledge)를 명시적 문서로 전환하는 것이 Harness Engineering의 핵심 작업 중 하나입니다.
 </Aside>
 
 ## AGENTS.md vs CLAUDE.md
@@ -54,6 +54,14 @@ Slack 채널에 중요한 아키텍처 결정을 올려놓았습니까? Confluen
 | `.cursorrules` | Cursor IDE | 해당 IDE | IDE 특화 규칙 |
 
 실제로는 두 파일을 병행 유지하는 팀이 많습니다. `AGENTS.md`에 일반 컨벤션을 두고, `CLAUDE.md`에 Claude 특화 지침을 추가하는 방식입니다.
+
+## Codex의 발견 범위와 제한
+
+Codex는 전역 지침 다음에 프로젝트 루트에서 현재 작업 디렉터리까지 지침을 결합합니다. 각 디렉터리에서는 `AGENTS.override.md`, `AGENTS.md`, 설정한 fallback 순서로 최대 한 파일을 선택합니다. 현재 디렉터리에 더 가까운 지침이 앞선 지침을 구체화합니다.
+
+결합되는 프로젝트 문서 크기는 `project_doc_max_bytes`의 제한을 받으며 기본값은 32 KiB입니다. 짧은 진입 문서에서 상세 절차·아키텍처 문서로 연결하고, 필요한 경우 디렉터리별 지침을 사용합니다. 파일을 저장했다는 사실만으로 모든 에이전트 제품이 같은 우선순위·로딩 방식으로 처리한다고 가정하지 않습니다.
+
+`AGENTS.md`는 모델이 읽는 지침입니다. 실제 파일·네트워크 권한이나 브랜치 보호는 샌드박스·실행 정책·CI에서 강제합니다.
 
 ## AGENTS.md 필수 섹션
 

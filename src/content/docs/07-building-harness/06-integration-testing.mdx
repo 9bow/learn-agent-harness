@@ -9,6 +9,9 @@ learning_objectives:
   - 주요 실패 모드를 진단하고 디버깅하는 전략을 적용할 수 있다
 estimated_minutes: 25
 references:
+  - title: "Current Claude model IDs and capabilities"
+    url: https://platform.claude.com/docs/en/models/overview
+    accessed: "2026-10-23"
   - title: "Vitest Testing Framework"
     url: https://vitest.dev/
   - title: "Anthropic API Error Handling"
@@ -23,13 +26,13 @@ import { Aside } from '@astrojs/starlight/components';
 
 단일 모델로 모든 작업을 처리하는 대신, 각 역할에 최적화된 모델을 배치합니다. 이 패턴은 비용을 낮추면서도 품질을 높일 수 있습니다.
 
-| 역할 | 용도 | 권장 모델 | 특징 |
+| 역할 | 용도 | 모델 예시 | 평가할 특성 |
 |------|------|-----------|------|
-| **normal** | 일반 작업, 코드 생성 | claude-sonnet-4-5 | 속도와 품질의 균형 |
-| **thinking** | 복잡한 추론, 계획 수립 | claude-opus-4-5 (extended thinking) | 깊은 사고, 높은 비용 |
-| **self-critique** | 자체 출력 검토 | claude-sonnet-4-5 | 별도 컨텍스트에서 실행 |
-| **vision** | 이미지·스크린샷 분석 | claude-sonnet-4-5 | 멀티모달 입력 처리 |
-| **fallback** | 오류 복구, 재시도 | claude-haiku-4-5 | 빠른 응답, 낮은 비용 |
+| **normal** | 일반 작업, 코드 생성 | claude-sonnet-5-5 | 속도와 품질의 균형 |
+| **thinking** | 복잡한 추론, 계획 수립 | claude-opus-5-5 (adaptive thinking) | 깊은 사고, 높은 비용 |
+| **self-critique** | 자체 출력 검토 | claude-sonnet-5-5 | 별도 컨텍스트에서 실행 |
+| **vision** | 이미지·스크린샷 분석 | claude-sonnet-5-5 | 멀티모달 입력 처리 |
+| **fallback** | 오류 복구, 재시도 | claude-haiku-5-5 | 빠른 응답, 낮은 비용 |
 
 ```typescript
 interface ModelRoles {
@@ -68,6 +71,8 @@ class MultiModelClient {
   }
 }
 ```
+
+모델 ID는 2026-10-23 Claude API 문서의 예시이며 모든 역할에 최적인 조합을 보장하지 않습니다. 새 모델의 thinking·입력 모달리티·출력 스키마 계약과 fallback의 기능 호환성을 같은 평가 과제로 검사합니다.
 
 ## 근사적 출력 처리 (Approximate Output Handling)
 

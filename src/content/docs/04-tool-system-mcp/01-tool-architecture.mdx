@@ -9,6 +9,8 @@ learning_objectives:
   - 셸 실행의 6단계 처리 파이프라인을 순서대로 나열할 수 있다
 estimated_minutes: 30
 references:
+  - title: "OpenDev: Building AI Coding Agents for the Terminal"
+    url: https://arxiv.org/abs/2603.05344
   - title: "Anthropic - Tool Use Documentation"
     url: https://docs.anthropic.com/en/docs/build-with-claude/tool-use
   - title: "OpenAI - Function Calling Guide"
@@ -101,43 +103,18 @@ LLM이 파일 편집 도구를 호출할 때, 정확한 라인 번호나 문자�
 
 | Pass | 매칭 전략 | 설명 |
 |------|---------|------|
-| 1 | 완전 일치 | 정확히 동일한 문자열 |
-| 2 | 공백 정규화 후 일치 | 들여쓰기 차이 허용 |
-| 3 | 첫 줄/마지막 줄 앵커 | 앞뒤 줄로 위치 특정 |
-| 4 | 라인 번호 힌트 | 제공된 번호 근처 탐색 |
-| 5 | Levenshtein 유사도 | 편집 거리 기반 |
-| 6 | 토큰 겹침 | 단어 집합 유사도 |
-| 7 | 의미적 임베딩 | 의미 유사도 |
-| 8 | 구조적 패턴 | AST 기반 유사 구조 |
-| 9 | 최선 추측 | 앞선 pass 실패 시 최고 점수 후보 |
-
-```typescript
-async function fuzzyFind(
-  fileContent: string,
-  searchString: string,
-  hintLineNumber?: number
-): Promise<{ start: number; end: number; confidence: number }> {
-  // Pass 1: 완전 일치
-  const exactIdx = fileContent.indexOf(searchString);
-  if (exactIdx !== -1) {
-    return { start: exactIdx, end: exactIdx + searchString.length, confidence: 1.0 };
-  }
-
-  // Pass 2: 공백 정규화
-  const normalizedFile = normalizeWhitespace(fileContent);
-  const normalizedSearch = normalizeWhitespace(searchString);
-  const normIdx = normalizedFile.indexOf(normalizedSearch);
-  if (normIdx !== -1) {
-    return { start: mapNormalizedIndex(normIdx, fileContent), end: ..., confidence: 0.95 };
-  }
-
-  // Pass 3~9: 점진적으로 느슨한 매칭 시도...
-  return bestGuessMatch(fileContent, searchString, hintLineNumber);
-}
-```
+| 1 | Simple | 정확한 문자열 일치 |
+| 2 | Line-trimmed | 줄 끝 공백을 제거해 비교 |
+| 3 | Block-anchor | 첫 줄·마지막 줄로 후보 영역 탐색 |
+| 4 | Whitespace-normalized | 연속 공백을 정규화해 비교 |
+| 5 | Indentation-flexible | 들여쓰기·빈 줄 차이 허용 |
+| 6 | Escape-normalized | 이스케이프 시퀀스 차이 정규화 |
+| 7 | Trimmed-boundary | 부분 매칭을 원본 줄 경계로 확장 |
+| 8 | Context-aware | 비어 있지 않은 양 끝 줄과 문맥 비교 |
+| 9 | Multi-occurrence | 여러 후보의 줄별 매칭 처리 |
 
 <Aside type="note" title="퍼지 매칭의 트레이드오프">
-  Pass 번호가 높을수록 잘못된 위치에 편집이 적용될 위험이 있습니다. 신뢰도(confidence) 임계값을 설정하여 0.7 미만이면 사용자 확인을 요청하는 안전장치를 추가합니다.
+  위 표는 OpenDev 논문 부록 D의 전략입니다. 정규화한 문자열의 인덱스를 원본 파일에 그대로 적용하면 다른 위치를 수정할 수 있습니다. 원본에서의 시작·끝 범위를 반환하고, 중복 후보·오래된 파일 상태를 검사한 뒤 diff를 검토합니다.
 </Aside>
 
 ## 셸 실행 6단계 파이프라인

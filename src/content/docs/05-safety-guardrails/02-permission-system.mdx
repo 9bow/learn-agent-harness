@@ -13,8 +13,8 @@ references:
     url: https://docs.anthropic.com/en/docs/claude-code/settings
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
-  - title: "Practices for taming AI agents at scale - OpenAI"
-    url: https://openai.com/index/practices-for-taming-ai-agents-at-scale/
+  - title: "Harness engineering - OpenAI"
+    url: https://openai.com/index/harness-engineering/
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -157,11 +157,11 @@ async function promptUser(req: ApprovalRequest): Promise<boolean> {
 
 ```
 에이전트가 3번 연속 실패 시 → Manual 모드로 강등
-에이전트가 10번 연속 성공 시 → Semi-auto 허용
+에이전트가 10번 연속 성공 시 → 승인 정책 검토 후보로 기록
 특정 경로 접근 시도 시 → 즉시 Manual 전환
 ```
 
-이러한 동적 에스컬레이션을 통해 에이전트가 신뢰를 쌓으면 자율도가 높아지고, 이상 행동이 감지되면 즉시 사람의 개입이 늘어납니다.
+이러한 동적 에스컬레이션을 통해 명시적인 정책 검토 후 자율도를 조정하고, 이상 행동이 감지되면 즉시 사람의 개입이 늘어납니다.
 
 ## 요약
 

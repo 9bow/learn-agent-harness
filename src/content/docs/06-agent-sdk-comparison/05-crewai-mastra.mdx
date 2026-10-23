@@ -11,6 +11,11 @@ estimated_minutes: 25
 references:
   - title: "CrewAI documentation"
     url: https://docs.crewai.com/
+  - title: "Mastra workflows"
+    url: https://mastra.ai/docs/workflows/overview
+    accessed: "2026-10-23"
+  - title: "Mastra agents"
+    url: https://mastra.ai/docs/agents/overview
   - title: "Mastra documentation"
     url: https://mastra.ai/docs
   - title: "CrewAI GitHub Repository"
@@ -130,12 +135,16 @@ print(result.raw)
 ### 에이전트 정의
 
 ```typescript
-import { Mastra, Agent } from '@mastra/core';
+import { Agent } from '@mastra/core/agent';
+import { createTool } from '@mastra/core/tools';
+import { readFile, realpath } from 'node:fs/promises';
+import pathModule from 'node:path';
 import { z } from 'zod';
 
 // 타입 안전한 도구 정의
-const readFileTool = {
-  name: 'readFile',
+const workspace = await realpath('./workspace');
+const readFileTool = createTool({
+  id: 'read-file',
   description: '파일 내용을 읽습니다',
   inputSchema: z.object({
     path: z.string().describe('읽을 파일 경로'),
@@ -145,20 +154,23 @@ const readFileTool = {
     lines: z.number(),
   }),
   execute: async ({ path }: { path: string }) => {
-    const content = await fs.readFile(path, 'utf-8');
+    const resolved = await realpath(pathModule.resolve(workspace, path));
+    const relative = pathModule.relative(workspace, resolved);
+    if (relative === '..' || relative.startsWith(`..${pathModule.sep}`) || pathModule.isAbsolute(relative)) {
+      throw new Error('Path is outside the workspace');
+    }
+    const content = await readFile(resolved, 'utf8');
     return { content, lines: content.split('\n').length };
   },
-};
+});
 
 // 에이전트 정의
 const codeReviewAgent = new Agent({
+  id: 'code-reviewer',
   name: 'CodeReviewer',
   instructions: `당신은 시니어 코드 리뷰어입니다.
   보안, 성능, 가독성 관점에서 코드를 분석합니다.`,
-  model: {
-    provider: 'ANTHROPIC',
-    name: 'claude-opus-4-5',
-  },
+  model: 'anthropic/claude-sonnet-5.5',
   tools: { readFileTool },
 });
 ```
@@ -168,7 +180,8 @@ const codeReviewAgent = new Agent({
 Mastra의 워크플로우는 에이전트 파이프라인을 **타입 안전하게** 정의합니다.
 
 ```typescript
-import { createWorkflow, createStep } from '@mastra/core';
+import { Mastra } from '@mastra/core/mastra';
+import { createWorkflow, createStep } from '@mastra/core/workflows';
 
 // 각 스텝의 입출력 타입 정의
 const analyzeStep = createStep({
@@ -176,7 +189,7 @@ const analyzeStep = createStep({
   inputSchema: z.object({ filePath: z.string() }),
   outputSchema: z.object({ issues: z.array(z.string()), score: z.number() }),
   execute: async ({ inputData, mastra }) => {
-    const agent = mastra.getAgent('CodeReviewer');
+    const agent = mastra.getAgent('codeReviewAgent');
     const result = await agent.generate(
       `${inputData.filePath} 파일을 분석해주세요`,
     );
@@ -196,8 +209,9 @@ const reportStep = createStep({
 
 // 워크플로우 조립
 const reviewWorkflow = createWorkflow({
-  name: 'code-review',
-  triggerSchema: z.object({ filePath: z.string() }),
+  id: 'code-review',
+  inputSchema: z.object({ filePath: z.string() }),
+  outputSchema: z.object({ reportPath: z.string() }),
 })
   .then(analyzeStep)
   .then(reportStep)
@@ -210,9 +224,12 @@ const mastra = new Mastra({
 });
 
 // 실행
-const run = await mastra.getWorkflow('code-review').createRun();
-await run.start({ triggerData: { filePath: 'src/auth.ts' } });
+const run = await mastra.getWorkflow('reviewWorkflow').createRun();
+const result = await run.start({ inputData: { filePath: 'src/auth.ts' } });
+if (result.status === 'success') console.log(result.result);
 ```
+
+`parseReviewResult`와 `generateReport`는 애플리케이션에서 구현할 함수입니다. 앞 단계의 출력은 다음 단계의 입력 스키마와 맞아야 합니다. `Mastra`에 등록한 객체 키로 에이전트와 워크플로우를 조회합니다. 모델 ID는 제공자 계정에서 사용 가능한 값으로 교체합니다.
 
 ## CrewAI vs Mastra 비교
 

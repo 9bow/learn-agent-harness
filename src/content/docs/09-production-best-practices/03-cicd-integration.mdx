@@ -91,7 +91,7 @@ repos:
       # console.log 감지
       - id: no-console-log
         name: No console.log
-        entry: grep -rn "console\.log" src/
+        entry: bash -c 'if grep -Rn "console\.log" src/; then exit 1; else status=$?; [ "$status" -eq 1 ]; fi'
         language: system
         pass_filenames: false
 

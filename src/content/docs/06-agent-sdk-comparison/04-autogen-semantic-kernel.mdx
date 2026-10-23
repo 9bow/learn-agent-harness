@@ -1,14 +1,23 @@
 ---
-title: Microsoft AutoGen & Semantic Kernel
-description: AutoGen의 멀티에이전트 대화 프레임워크와 Semantic Kernel의 플러그인/플래너 시스템을 비교 학습합니다.
+title: AutoGen·Semantic Kernel과 Microsoft Agent Framework
+description: AutoGen과 Semantic Kernel의 설계 유산을 살펴보고, Microsoft Agent Framework로의 전환과 현재 실행 API를 학습합니다.
 sidebar:
   order: 4
 learning_objectives:
   - AutoGen의 GroupChat을 이용한 멀티에이전트 대화 구조를 설명할 수 있다
   - Semantic Kernel의 플러그인과 플래너 개념을 설명할 수 있다
-  - AutoGen과 Semantic Kernel 중 어떤 상황에 어느 것이 적합한지 판단할 수 있다
+  - 기존 API와 Microsoft Agent Framework의 전환 기준을 구분할 수 있다
 estimated_minutes: 25
 references:
+  - title: "AutoGen project status"
+    url: https://github.com/microsoft/autogen
+    accessed: "2026-10-23"
+  - title: "Semantic Kernel project status"
+    url: https://github.com/microsoft/semantic-kernel
+  - title: "Agent Framework migration from AutoGen"
+    url: https://learn.microsoft.com/en-us/agent-framework/migration-guide/from-autogen/
+  - title: "Semantic Kernel planning"
+    url: https://learn.microsoft.com/en-us/semantic-kernel/concepts/planning
   - title: "AutoGen documentation"
     url: https://microsoft.github.io/autogen/
   - title: "Semantic Kernel documentation"
@@ -21,7 +30,11 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Microsoft의 두 가지 접근법
 
-Microsoft는 에이전트 시스템을 위해 서로 다른 철학의 두 프레임워크를 제공합니다.
+AutoGen은 에이전트 간 대화, Semantic Kernel은 기존 함수와 모델의 통합을 중심으로 발전했습니다. 현재 공식 저장소는 Microsoft Agent Framework(MAF)를 두 프로젝트의 후속 프레임워크로 안내합니다.
+
+<Aside type="caution" title="현재 지원 상태">
+  2026-10-23에 확인한 AutoGen 공식 저장소는 보관 상태이며 Microsoft가 버그·보안 수정과 지원을 제공하지 않는다고 명시합니다. 신규 프로젝트는 MAF를 검토하고, 기존 프로젝트는 마이그레이션 안내를 확인합니다. 아래 `import autogen`·`GroupChat` 코드는 v0.2 계열의 역사적 설계 예제이며 현재 권장 설치법이 아닙니다.
+</Aside>
 
 | 프레임워크 | 철학 | 강점 |
 |---|---|---|
@@ -39,8 +52,9 @@ AutoGen은 여러 에이전트가 **대화를 통해 협력**하여 복잡한 �
 ```python
 import autogen
 
-# LLM 설정
-config_list = [{"model": "gpt-4o", "api_key": "..."}]
+# v0.2 계열의 구조 설명용 예제
+import os
+config_list = [{"model": os.environ["OPENAI_MODEL"], "api_key": os.environ["OPENAI_API_KEY"]}]
 llm_config = {"config_list": config_list}
 
 # 에이전트 정의
@@ -134,7 +148,7 @@ user_proxy.initiate_chat(manager, message="인증 모듈을 구현해주세요")
 
 ### 핵심 개념
 
-Semantic Kernel은 **플러그인(Plugin) + 플래너(Planner)** 아키텍처를 기반으로 합니다. 플러그인은 에이전트가 사용할 수 있는 기능 단위이고, 플래너는 사용자 목표를 달성하기 위해 플러그인을 조합하는 방법을 결정합니다.
+Semantic Kernel의 플러그인은 에이전트가 사용할 기존 함수를 묶습니다. 과거 별도 플래너에서 현재 function calling 중심 실행으로 발전했으므로, 이전 `SequentialPlanner`를 신규 API처럼 사용하지 않습니다. 기존 시스템의 플러그인 개념을 이해한 뒤 MAF의 도구로 옮길 수 있습니다.
 
 ```python
 from semantic_kernel import Kernel
@@ -182,31 +196,56 @@ class CodeAnalysisPlugin:
 kernel.add_plugin(CodeAnalysisPlugin(), plugin_name="code_analysis")
 ```
 
-### 플래너 — 자동 계획 수립
+### 계획 수립의 변화
 
-플래너는 사용자 목표를 받아 **어떤 플러그인을 어떤 순서로 실행할지 자동으로 결정**합니다.
+Semantic Kernel의 현재 계획 안내는 모델의 function calling을 중심으로 설명합니다. 모델이 함수를 선택하고, 애플리케이션이 실행 결과를 돌려주는 반복으로 계획이 발전합니다. 고정된 업무 순서가 필요하면 모델에게 순서를 전부 맡기지 않고 명시적 워크플로우를 사용합니다.
 
-```python
-from semantic_kernel.planners import SequentialPlanner
-
-planner = SequentialPlanner(kernel, service_id="gpt4o")
-
-# 목표를 주면 플래너가 실행 계획 수립
-plan = await planner.create_plan(
-    "src/auth.py 파일을 읽고 복잡도를 분석한 후 결과를 report.txt에 저장하세요"
-)
-
-# 수립된 계획 실행
-result = await plan.invoke(kernel)
-print(result)
-
-# 플래너가 자동으로 선택한 순서:
-# 1. file.read_file(path="src/auth.py")
-# 2. code_analysis.analyze_complexity(code=<1번 결과>)
-# 3. file.write_file(path="report.txt", content=<2번 결과>)
+```text
+과거: 목표 → SequentialPlanner → 미리 작성한 실행 계획
+현재: 목표 → 모델의 함수 선택 → 실행·인가 → 결과 → 다음 함수 또는 응답
+고정 업무: 입력 → 명시적 단계·분기·승인 → 결과
 ```
 
-## AutoGen vs Semantic Kernel 비교
+### Microsoft Agent Framework로 실행
+
+다음은 MAF Python API의 최소 도구 실행 예제입니다. `agent-framework`와 제공자 연동 패키지를 설치하고, `OPENAI_API_KEY`·`OPENAI_MODEL`을 환경에 설정합니다. `.env` 자동 로드는 가정하지 않습니다.
+
+```python
+import asyncio
+import os
+from agent_framework import Agent, tool
+from agent_framework.openai import OpenAIChatClient
+
+@tool
+def service_status(service: str) -> str:
+    """Return a demonstration status for a service."""
+    return f"{service}: healthy (demo data)"
+
+async def main():
+    agent = Agent(
+        name="OperationsAssistant",
+        client=OpenAIChatClient(model=os.environ["OPENAI_MODEL"]),
+        instructions="도구 결과를 바탕으로 상태를 설명하세요. 데모 데이터임을 밝히세요.",
+        tools=[service_status],
+    )
+    print(await agent.run("api 서비스 상태를 알려주세요"))
+
+asyncio.run(main())
+```
+
+MAF는 에이전트 외에도 명시적 workflow, 세션 상태, 미들웨어, MCP 통합을 제공합니다. 코드 실행·파일 변경은 도구 함수가 실제로 제공하는 권한 범위에서만 가능합니다.
+
+### 전환 시 유지할 계약
+
+| 기존 구성 | 전환 시 확인할 내용 |
+|---|---|
+| AutoGen 대화·종료 조건 | 실행 종료, 최대 턴, 대화 이력 보존 |
+| UserProxy 코드 실행 | 별도 실행기와 샌드박스·승인 경계 |
+| Semantic Kernel 플러그인 | 함수 스키마·도구 이름·인가·오류 형식 |
+| 저장된 대화·세션 | 사용자별 격리, 재개 시 중복 실행 방지 |
+| GroupChat 조율 | 순차·병렬·handoff·명시적 workflow 중 선택 |
+
+## 설계 유산 비교
 
 | 항목 | AutoGen | Semantic Kernel |
 |---|---|---|
@@ -218,9 +257,9 @@ print(result)
 | **Human-in-the-Loop** | human_input_mode | 플래너 단계 중단 |
 
 <Aside type="tip" title="선택 기준">
-  에이전트들이 서로 **토론하며** 해결책을 찾아야 한다면 AutoGen, 기존 엔터프라이즈 시스템과 통합하거나 .NET 환경이라면 Semantic Kernel을 선택하세요. 두 프레임워크를 혼용하는 것도 가능합니다.
+  기존 AutoGen·Semantic Kernel 시스템의 구조를 이해하는 것과 신규 프로젝트의 SDK 선택을 구분하세요. 신규 구축은 MAF의 현재 지원 범위와 실행 계약을 확인하고, 전환은 기존 평가 과제에서 대화 흐름·도구 권한·종료 조건을 비교합니다.
 </Aside>
 
 ## 요약
 
-AutoGen은 에이전트 간 자연스러운 대화와 GroupChat을 통한 멀티에이전트 협업에 강점이 있습니다. Semantic Kernel은 플러그인과 플래너를 통한 구조적 작업 분해와 엔터프라이즈 환경 통합에 강점이 있습니다. 두 프레임워크 모두 Microsoft의 공식 지원을 받으며 프로덕션 환경에서 활발히 사용됩니다.
+AutoGen은 에이전트 간 자연스러운 대화와 GroupChat을 통한 멀티에이전트 협업에 강점이 있습니다. Semantic Kernel은 플러그인과 플래너를 통한 구조적 작업 분해와 엔터프라이즈 환경 통합에 강점이 있습니다. 현재 신규 구축에서는 후속 MAF를 검토하며, 보관된 AutoGen 예제와 현재 지원 API를 구분해야 합니다.

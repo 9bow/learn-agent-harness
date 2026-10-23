@@ -1,5 +1,5 @@
 ---
-title: Google ADK & AWS Bedrock Agents
+title: Google ADK·AWS AgentCore와 Vercel AI SDK
 description: Google ADK와 AWS Bedrock의 클라우드 네이티브 에이전트 서비스를 비교하고, Vercel AI SDK의 스트리밍 우선 접근법을 학습합니다.
 sidebar:
   order: 6
@@ -13,8 +13,17 @@ references:
     url: https://google.github.io/adk-docs/
   - title: "AWS Bedrock Agents documentation"
     url: https://docs.aws.amazon.com/bedrock/latest/userguide/agents.html
-  - title: "Vercel AI SDK documentation"
-    url: https://sdk.vercel.ai/docs
+  - title: "ADK Cloud Run deployment"
+    url: https://adk.dev/deploy/cloud-run/
+    accessed: "2026-10-23"
+  - title: "Amazon Bedrock AgentCore overview"
+    url: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html
+  - title: "Bedrock Lambda action contract"
+    url: https://docs.aws.amazon.com/bedrock/latest/userguide/agents-lambda.html
+  - title: "Vercel AI SDK 7 migration"
+    url: https://ai-sdk.dev/docs/migration-guides/migration-guide-7-0
+  - title: "Vercel AI SDK chatbot"
+    url: https://ai-sdk.dev/docs/ai-sdk-ui/chatbot
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -36,33 +45,37 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Google ADK (Agent Development Kit)
 
-Google ADK는 **Gemini 모델 최적화**와 **Google Cloud 서비스 통합**을 중심으로 설계된 에이전트 프레임워크입니다.
+Google ADK는 에이전트와 워크플로우를 작성하는 오픈소스 프레임워크입니다. Gemini·Google Cloud 통합을 제공하지만 ADK 자체가 관리형 호스팅 서비스인 것은 아닙니다. 실행 환경과 세션 저장소는 별도로 선택합니다.
 
 ### 멀티에이전트 구성
 
 ```python
+import os
 from google.adk.agents import Agent, SequentialAgent, ParallelAgent
-from google.adk.tools import google_search, code_execution
+from google.adk.tools import google_search
+
+model = os.environ["GOOGLE_MODEL"]
 
 # 개별 에이전트 정의
 researcher = Agent(
     name="researcher",
-    model="gemini-2.0-flash",
+    model=model,
     instruction="주어진 주제를 Google 검색으로 조사합니다",
     tools=[google_search],
+    output_key="research",
 )
 
 coder = Agent(
     name="coder",
-    model="gemini-2.5-pro",
-    instruction="조사 결과를 바탕으로 Python 코드를 작성합니다",
-    tools=[code_execution],
+    model=model,
+    instruction="다음 조사 결과를 바탕으로 Python 코드를 작성합니다: {research}",
+    output_key="code",
 )
 
 reviewer = Agent(
     name="reviewer",
-    model="gemini-2.0-flash",
-    instruction="작성된 코드를 리뷰하고 개선점을 제안합니다",
+    model=model,
+    instruction="다음 코드를 리뷰하고 개선점을 제안합니다: {code}",
 )
 
 # 순차 실행 파이프라인
@@ -75,40 +88,40 @@ pipeline = SequentialAgent(
 parallel_review = ParallelAgent(
     name="parallel_review",
     sub_agents=[
-        Agent(name="security_reviewer", ...),
-        Agent(name="performance_reviewer", ...),
+        Agent(name="security_reviewer", model=model, instruction="코드의 보안을 검토하세요."),
+        Agent(name="performance_reviewer", model=model, instruction="코드의 성능을 검토하세요."),
     ],
 )
 ```
 
-### Vertex AI 통합
+### Cloud Run 배포
 
-```python
-from google.adk.runners import VertexAIRunner
+ADK의 `Runner`는 에이전트를 실행하는 구성요소입니다. 존재하지 않는 `VertexAIRunner.deploy()`를 호출하는 대신 공식 배포 CLI를 사용합니다. `./dev_agent/agent.py`에서 위 파이프라인을 `root_agent = pipeline`으로 내보내고 `__init__.py`와 의존성을 구성합니다.
 
-runner = VertexAIRunner(
-    project="my-gcp-project",
-    location="us-central1",
-)
-
-# Cloud Run에 에이전트 배포
-await runner.deploy(
-    agent=pipeline,
-    service_name="dev-pipeline-agent",
-)
+```bash
+adk deploy cloud_run \
+  --project=YOUR_PROJECT_ID \
+  --region=us-central1 \
+  --service_name=dev-pipeline-agent \
+  ./dev_agent \
+  -- --no-allow-unauthenticated
 ```
+
+Google Cloud 인증·Cloud Build 권한·결제와 모델 접근을 먼저 구성합니다. `output_key`로 저장한 상태를 `{research}`처럼 참조해야 순차 단계 사이의 자료 전달이 명확해집니다. 병렬 단계는 서로의 결과를 자동으로 전달하지 않습니다.
+
+Cloud Run의 기본 메모리 세션은 인스턴스가 교체되면 사라집니다. 지속성이 필요하면 공식 배포 옵션의 세션·산출물 서비스 URI를 지정합니다.
 
 ### 핵심 특징
 
 | 기능 | 설명 |
 |---|---|
-| **Gemini 최적화** | Gemini 2.0/2.5 모델 네이티브 지원 |
-| **도구 내장** | Google Search, Code Execution, Maps 등 |
-| **Vertex AI 배포** | Google Cloud에 원클릭 배포 |
+| **모델 선택** | 계정에서 제공하는 모델 ID와 도구 지원 조합을 확인 |
+| **도구 통합** | 검색·코드 실행 등 기능별 모델·도구 제약 확인 |
+| **배포 선택** | Cloud Run과 관리형 에이전트 런타임 등 별도 배포 환경 선택 |
 | **멀티모달** | 텍스트, 이미지, 오디오, 비디오 처리 |
 
 <Aside type="note" title="ADK와 Gemini의 시너지">
-  ADK는 Gemini의 긴 컨텍스트 윈도우(100만 토큰)와 네이티브 멀티모달 능력을 에이전트에서 직접 활용하도록 설계됐습니다. 대용량 코드베이스 분석이나 영상/이미지 처리가 포함된 에이전트에 특히 강점이 있습니다.
+  ADK 기능, 모델의 입력 모달리티, 검색·코드 실행 지원은 서로 다른 계약입니다. 긴 컨텍스트나 특정 도구 사용 가능 여부는 선택한 모델과 제공자 문서에서 확인하세요.
 </Aside>
 
 ---
@@ -150,6 +163,7 @@ def lambda_handler(event, context):
         order_id = param_dict['order_id']
         status = get_order_from_db(order_id)
         return {
+            'messageVersion': '1.0',
             'response': {
                 'actionGroup': action_group,
                 'function': function,
@@ -165,13 +179,14 @@ def lambda_handler(event, context):
 ```python
 # Bedrock Agent 생성 (AWS SDK)
 import boto3
+import os
 
 bedrock_agent = boto3.client('bedrock-agent', region_name='us-east-1')
 
 agent = bedrock_agent.create_agent(
     agentName='order-assistant',
     agentResourceRoleArn='arn:aws:iam::123456789:role/BedrockAgentRole',
-    foundationModel='anthropic.claude-opus-4-5-v1',
+    foundationModel=os.environ['BEDROCK_AGENT_MODEL_ID'],
     instruction="""
     당신은 주문 관리 어시스턴트입니다.
     고객의 주문 상태를 조회하고 문제를 해결합니다.
@@ -189,7 +204,7 @@ knowledge_base = bedrock_agent.create_knowledge_base(
     knowledgeBaseConfiguration={
         'type': 'VECTOR',
         'vectorKnowledgeBaseConfiguration': {
-            'embeddingModelArn': 'amazon.titan-embed-text-v2:0'
+            'embeddingModelArn': os.environ['BEDROCK_EMBEDDING_MODEL_ARN']
         }
     },
     storageConfiguration={
@@ -209,66 +224,97 @@ knowledge_base = bedrock_agent.create_knowledge_base(
 
 ---
 
+## Amazon Bedrock AgentCore와의 구분
+
+위 Action Groups·Knowledge Bases 예제는 Bedrock Agents의 관리형 오케스트레이션입니다. AgentCore Runtime은 ADK·LangGraph·OpenAI Agents SDK 등으로 작성한 에이전트를 호스팅하는 실행 환경입니다. AgentCore의 Memory·Gateway·Identity·관측성 서비스는 함께 또는 개별적으로 사용할 수 있습니다.
+
+하네스를 직접 작성할지, 관리형 루프에 맡길지도 별도 결정입니다. AgentCore Harness는 관리형 에이전트 루프를 제공하지만 Runtime에 사용자 정의 하네스를 배포하는 방식과 동일한 API는 아닙니다. 모델 선택·IAM·사용자별 세션 격리·요금은 선택한 서비스 기준으로 확인합니다.
+
 ## Vercel AI SDK — 스트리밍 우선 설계
 
 Vercel AI SDK는 **프론트엔드와 에이전트의 통합**에 특화된 라이브러리입니다. React 훅과 스트리밍 응답이 핵심입니다.
 
+다음 예제는 AI SDK 7 기준입니다. `ai`, `@ai-sdk/react`, 제공자 패키지를 같은 호환 세대로 설치하고, 서버 환경에 모델 API 자격 증명을 설정합니다.
+
 ```typescript
-// 서버: 에이전트 API 라우트
-import { streamText, tool } from 'ai';
-import { anthropic } from '@ai-sdk/anthropic';
+// 서버: app/api/agent/route.ts
+import {
+  streamText, tool, isStepCount, convertToModelMessages,
+  createUIMessageStreamResponse, toUIMessageStream, type UIMessage,
+} from 'ai';
 import { z } from 'zod';
 
 export async function POST(req: Request) {
-  const { messages } = await req.json();
-
+  const { messages }: { messages: UIMessage[] } = await req.json();
   const result = streamText({
-    model: anthropic('claude-opus-4-5'),
-    messages,
+    model: 'anthropic/claude-sonnet-5.5',
+    messages: await convertToModelMessages(messages),
     tools: {
       searchCode: tool({
-        description: '코드베이스를 검색합니다',
-        parameters: z.object({ query: z.string() }),
+        description: 'Search an authorized code index',
+        inputSchema: z.object({ query: z.string() }),
         execute: async ({ query }) => searchCodebase(query),
       }),
     },
-    maxSteps: 10,  // 에이전트 루프 최대 스텝
+    stopWhen: isStepCount(10),
   });
 
-  return result.toDataStreamResponse();
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({ stream: result.stream }),
+  });
 }
 ```
 
-```typescript
-// 클라이언트: React 컴포넌트
-import { useChat } from 'ai/react';
+`provider/model` 문자열은 AI Gateway를 사용하는 예입니다. 직접 제공자 연결을 쓰면 제공자 SDK의 모델 객체를 전달합니다. `searchCodebase`는 애플리케이션이 구현하며 서버 인증·인가와 요청 데이터 검사를 별도로 적용합니다.
+
+```tsx
+// 클라이언트: app/page.tsx
+'use client';
+import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
+import { useState } from 'react';
 
 export function AgentChat() {
-  const { messages, input, handleInputChange, handleSubmit, isLoading } =
-    useChat({ api: '/api/agent' });
+  const [input, setInput] = useState('');
+  const { messages, sendMessage, status, error } = useChat({
+    transport: new DefaultChatTransport({ api: '/api/agent' }),
+  });
+  const busy = status === 'submitted' || status === 'streaming';
 
   return (
     <div>
-      {messages.map((m) => (
-        <div key={m.id}>
-          <strong>{m.role}:</strong> {m.content}
+      {messages.map(message => (
+        <div key={message.id}>
+          <strong>{message.role}:</strong>
+          {message.parts.map((part, index) =>
+            part.type === 'text' ? <span key={index}>{part.text}</span> : null,
+          )}
         </div>
       ))}
-      <form onSubmit={handleSubmit}>
-        <input value={input} onChange={handleInputChange} />
-        <button disabled={isLoading}>전송</button>
+      {error && <p>응답을 처리하지 못했습니다.</p>}
+      <form onSubmit={event => {
+        event.preventDefault();
+        if (!input.trim() || busy) return;
+        void sendMessage({ text: input });
+        setInput('');
+      }}>
+        <input value={input} onChange={event => setInput(event.target.value)} />
+        <button disabled={busy}>전송</button>
       </form>
     </div>
   );
 }
 ```
 
+AI SDK 7은 `stepCountIs`를 `isStepCount`로 바꾸고 스트림 응답 변환을 독립 함수로 제공합니다. UI 메시지는 `parts`로 렌더링하고 모델 호출 전 `convertToModelMessages`로 변환합니다. 구형 `ai/react`, `parameters`, `maxSteps`, `toDataStreamResponse` 예제를 섞지 않습니다.
+
 ## 플랫폼 선택 가이드
 
 | 상황 | 권장 플랫폼 |
 |---|---|
 | Google Cloud 기반 인프라 + Gemini 활용 | Google ADK |
-| AWS 기반 인프라 + 완전 관리형 원함 | AWS Bedrock Agents |
+| 관리형 루프·Action Groups 중심 | AWS Bedrock Agents |
+| 자체 프레임워크 + 관리형 런타임·운영 서비스 | Amazon Bedrock AgentCore |
 | Next.js/React 프론트엔드 + 스트리밍 UI | Vercel AI SDK |
 | 벤더 종속 없이 자체 제어 | LangGraph / OpenAI Agents SDK |
 | 데이터 온프레미스 필수 | 자체 호스팅 프레임워크 |

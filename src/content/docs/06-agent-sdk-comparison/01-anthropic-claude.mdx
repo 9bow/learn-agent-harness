@@ -12,7 +12,12 @@ references:
   - title: "Claude Code overview - Anthropic"
     url: https://docs.anthropic.com/en/docs/claude-code/overview
   - title: "Claude Agent SDK - Anthropic"
-    url: https://docs.anthropic.com/en/docs/agents
+    url: https://platform.claude.com/docs/en/agent-sdk/overview
+  - title: "Claude Code hooks reference"
+    url: https://code.claude.com/docs/en/hooks
+    accessed: "2026-10-23"
+  - title: "Claude Agent SDK Python"
+    url: https://github.com/anthropics/claude-agent-sdk-python
   - title: "Model Context Protocol"
     url: https://modelcontextprotocol.io/introduction
   - title: "Tool use with Claude - Anthropic"
@@ -80,18 +85,18 @@ CLAUDE.md는 에이전트가 작업 시작 시 자동으로 읽는 **컨텍스�
         "hooks": [
           {
             "type": "command",
-            "command": "echo '실행 예정: ' && cat"
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-command.sh"
           }
         ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Write",
+        "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
-            "command": "prettier --write \"$CLAUDE_TOOL_INPUT_FILE_PATH\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/format-file.py"
           }
         ]
       }
@@ -110,24 +115,42 @@ CLAUDE.md는 에이전트가 작업 시작 시 자동으로 읽는 **컨텍스�
 }
 ```
 
-훅 스크립트가 exit code 1을 반환하면 도구 실행이 **차단**됩니다.
+위 스크립트에는 `jq`가 필요합니다. `PreToolUse` command 훅은 종료 코드 `2`로 실행을 차단하고 stderr를 Claude에 전달합니다. `0`은 성공이며, 다른 비영 종료 코드는 기본적으로 차단하지 않는 오류입니다. 이벤트별 의미는 공식 훅 명세를 확인합니다.
 
 ```bash
 #!/bin/bash
-# dangerous-command-check.sh (PreToolUse Bash 훅)
+# .claude/hooks/check-command.sh (PreToolUse Bash 훅)
 
 # stdin으로 JSON 입력 수신
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | jq -r '.command')
+COMMAND=$(printf '%s' "$INPUT" | jq -er '.tool_input.command | strings') || {
+  echo "Invalid hook input" >&2
+  exit 2
+}
 
 # 위험 패턴 검사
 if echo "$COMMAND" | grep -qE 'rm\s+-rf|chmod\s+777|curl.*\|\s*sh'; then
   echo "위험한 명령어 감지: $COMMAND" >&2
-  exit 1  # 차단
+  exit 2  # PreToolUse 차단
 fi
 
 exit 0  # 허용
 ```
+
+PostToolUse의 파일 경로도 환경 변수 대신 stdin JSON의 `tool_input.file_path`에서 읽습니다. 다음은 위 설정이 호출하는 포맷 스크립트입니다.
+
+```python
+# .claude/hooks/format-file.py
+import json
+import subprocess
+import sys
+
+file_path = json.load(sys.stdin).get("tool_input", {}).get("file_path")
+if file_path:
+    subprocess.run(["npx", "prettier", "--write", file_path], check=True)
+```
+
+도구별 입력 스키마가 다르므로 `matcher`와 JSON 경로를 함께 확인합니다. 위 위험 명령 정규식은 설명용 필터이며, 우회 가능한 문자열 검사만으로 셸을 격리할 수는 없습니다.
 
 ## Tool Use — Claude API 레벨
 
@@ -137,91 +160,74 @@ Claude API에서 도구는 **content block** 형태로 주고받습니다.
 import Anthropic from '@anthropic-ai/sdk';
 
 const client = new Anthropic();
+const model = process.env.ANTHROPIC_MODEL;
+if (!model) throw new Error('Set ANTHROPIC_MODEL to an available model ID');
 
-const tools: Anthropic.Tool[] = [
-  {
-    name: "read_file",
-    description: "파일 내용을 읽습니다",
-    input_schema: {
-      type: "object",
-      properties: {
-        path: { type: "string", description: "읽을 파일 경로" }
-      },
-      required: ["path"]
-    }
-  }
+const tools: Anthropic.Tool[] = [{
+  name: 'read_file',
+  description: 'Read an authorized workspace file',
+  input_schema: {
+    type: 'object',
+    properties: { path: { type: 'string' } },
+    required: ['path'],
+  },
+}];
+const messages: Anthropic.MessageParam[] = [
+  { role: 'user', content: 'src/index.ts 파일을 읽어주세요' },
 ];
 
-const response = await client.messages.create({
-  model: "claude-opus-4-5",
-  max_tokens: 4096,
-  tools,
-  messages: [{ role: "user", content: "src/index.ts 파일을 읽어주세요" }]
-});
+for (let turn = 0; turn < 10; turn++) {
+  const response = await client.messages.create({ model, max_tokens: 4096, tools, messages });
+  messages.push({ role: 'assistant', content: response.content });
+  if (response.stop_reason !== 'tool_use') break;
 
-// tool_use 블록 처리
-for (const block of response.content) {
-  if (block.type === "tool_use") {
-    const toolResult = await executeTool(block.name, block.input);
-
-    // 결과를 tool_result로 반환
-    await client.messages.create({
-      model: "claude-opus-4-5",
-      max_tokens: 4096,
-      tools,
-      messages: [
-        { role: "user", content: "src/index.ts 파일을 읽어주세요" },
-        { role: "assistant", content: response.content },
-        {
-          role: "user",
-          content: [{ type: "tool_result", tool_use_id: block.id, content: toolResult }]
-        }
-      ]
-    });
+  const results: Anthropic.ToolResultBlockParam[] = [];
+  for (const block of response.content) {
+    if (block.type !== 'tool_use') continue;
+    // executeTool은 별도로 구현하며 입력 검증·경로 제한·승인을 담당합니다.
+    const result = await executeTool(block.name, block.input);
+    results.push({ type: 'tool_result', tool_use_id: block.id, content: result });
   }
+  messages.push({ role: 'user', content: results });
 }
 ```
 
+병렬 `tool_use`가 있으면 해당 응답의 모든 결과를 같은 후속 사용자 메시지에 반환합니다. 위 코드는 Messages API 루프를 설명하는 단편이며, Agent SDK와 달리 도구 실행기를 직접 구현합니다.
+
 ## Claude Agent SDK — 멀티에이전트
 
-Claude Agent SDK는 여러 에이전트를 **오케스트레이션**하는 상위 레벨 인터페이스입니다.
+Claude Agent SDK는 Claude Code의 실행 루프, 내장 도구, 컨텍스트 관리를 Python·TypeScript 애플리케이션에서 사용하게 합니다. 일반 `anthropic` Messages SDK 호출과 다른 패키지입니다.
+
+```bash
+pip install claude-agent-sdk
+```
 
 ```python
-import anthropic
+import asyncio
+from claude_agent_sdk import query, ClaudeAgentOptions, AgentDefinition
 
-client = anthropic.Anthropic()
+async def main():
+    options = ClaudeAgentOptions(
+        allowed_tools=["Agent", "Read", "Glob", "Grep"],
+        agents={
+            "reviewer": AgentDefinition(
+                description="코드 검토가 필요할 때 사용합니다",
+                prompt="파일을 읽고 검토 의견을 보고하세요. 파일은 수정하지 마세요.",
+                tools=["Read", "Glob", "Grep"],
+            ),
+        },
+        max_turns=10,
+    )
+    async for message in query(
+        prompt="reviewer에게 코드베이스 분석을 맡기고 개선 계획을 정리하세요.",
+        options=options,
+    ):
+        print(message)
 
-def create_subagent(role: str, tools: list) -> dict:
-    """서브에이전트 설정 생성"""
-    return {
-        "model": "claude-opus-4-5",
-        "system": f"당신은 {role}입니다. 맡은 작업만 수행하세요.",
-        "tools": tools,
-        "max_tokens": 8192,
-    }
-
-# 오케스트레이터가 서브에이전트에게 작업 위임
-orchestrator_response = client.messages.create(
-    model="claude-opus-4-5",
-    system="당신은 오케스트레이터입니다. 서브에이전트에게 작업을 분배하세요.",
-    tools=[
-        {
-            "name": "delegate_to_agent",
-            "description": "서브에이전트에게 작업 위임",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "agent_role": {"type": "string"},
-                    "task": {"type": "string"}
-                },
-                "required": ["agent_role", "task"]
-            }
-        }
-    ],
-    messages=[{"role": "user", "content": "코드베이스를 분석하고 리팩터링 계획을 세워주세요"}],
-    max_tokens=4096,
-)
+asyncio.run(main())
 ```
+
+SDK 인증을 구성한 실습 프로젝트에서 실행합니다. `agents`의 설명은 모델이 서브에이전트를 선택할 때 사용하며, `Agent` 도구로 위임합니다. 도구 노출·자동 승인 목록은 OS 샌드박스를 대신하지 않습니다.
 
 ## MCP — 외부 도구 통합
 
@@ -233,16 +239,6 @@ orchestrator_response = client.messages.create(
     "filesystem": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"]
-    },
-    "github": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github"],
-      "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
-    },
-    "postgres": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-postgres"],
-      "env": { "DATABASE_URL": "${DATABASE_URL}" }
     }
   }
 }

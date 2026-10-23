@@ -116,7 +116,7 @@ interface AgentConfig {
 }
 
 const CONFIG_DEFAULTS: AgentConfig = {
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-5',
   maxTokens: 8192,
   temperature: 0,
   requireApproval: ['write_file', 'delete_file', 'run_command'],
@@ -173,15 +173,20 @@ class ConfigResolver {
 
 ## OperationLog: git 롤백 지원
 
-에이전트가 파일을 수정할 때마다 로그를 기록하고, git commit을 생성합니다. 문제가 발생하면 특정 시점으로 롤백할 수 있습니다.
+에이전트 전용의 격리된 worktree에서 변경 파일을 명시해 스냅샷을 기록합니다. 공유 저장소 전체를 `git add -A`로 스테이징하거나 훅을 건너뛰지 않습니다. 아래 예제는 대상 작업의 파일을 이전 내용으로 되돌리기 전에 diff와 승인을 확인합니다.
 
 ```typescript
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const execFileAsync = promisify(execFile);
+
 interface OperationEntry {
   id: string;
   timestamp: string;
   sessionId: string;
   type: 'file_write' | 'file_delete' | 'command_run';
   details: Record<string, unknown>;
+  paths: string[]; // 이 작업이 소유한 저장소 상대 경로
   gitCommitHash?: string;
 }
 
@@ -189,6 +194,7 @@ class OperationLog {
   constructor(
     private logPath: string,
     private gitEnabled: boolean,
+    private approvalManager: ApprovalManager,
   ) {}
 
   async record(entry: Omit<OperationEntry, 'id' | 'timestamp'>): Promise<OperationEntry> {
@@ -214,15 +220,21 @@ class OperationLog {
       throw new Error(`롤백 가능한 git 커밋이 없습니다: ${operationId}`);
     }
 
-    // git reset으로 해당 커밋 이전 상태로 복구
-    await execAsync(`git checkout ${target.gitCommitHash}^ -- .`);
+    const source = `${target.gitCommitHash}^`;
+    const { stdout: diff } = await execFileAsync('git', ['diff', source, '--', ...target.paths]);
+    const approved = await this.approvalManager.request({
+      toolName: 'restore_snapshot', input: { source, paths: target.paths, diff },
+      description: '검토한 파일 변경을 스냅샷 이전 내용으로 복구합니다.',
+    });
+    if (!approved) return;
+    await execFileAsync('git', ['restore', '--source', source, '--staged', '--worktree', '--', ...target.paths]);
   }
 
   private async gitCommit(entry: Omit<OperationEntry, 'id' | 'timestamp'>): Promise<string> {
     const message = `[agent] ${entry.type}: ${JSON.stringify(entry.details).slice(0, 80)}`;
-    await execAsync('git add -A');
-    await execAsync(`git commit -m "${message}" --no-verify`);
-    const { stdout } = await execAsync('git rev-parse HEAD');
+    await execFileAsync('git', ['add', '--', ...entry.paths]);
+    await execFileAsync('git', ['commit', '--only', '-m', message, '--', ...entry.paths]);
+    const { stdout } = await execFileAsync('git', ['rev-parse', 'HEAD']);
     return stdout.trim();
   }
 
@@ -241,6 +253,8 @@ class OperationLog {
   }
 }
 ```
+
+각 작업의 `paths`는 비어 있지 않은 허용 경로 목록으로 검증합니다. 이 예제는 직렬 실행·전용 worktree를 전제합니다. 다른 작업이 같은 파일을 수정했으면 자동 복구하지 않습니다. 승인한 diff 이후 파일이 바뀌었는지도 다시 확인해야 합니다. 네트워크 전송·DB 수정·명령 실행 효과는 Git으로 되돌릴 수 없습니다.
 
 <Aside type="caution" title="git 저장소 전제 조건">
 `OperationLog` 의 git 기능은 작업 디렉토리가 git 저장소일 때만 동작합니다. `gitEnabled` 플래그를 초기화 시점에 `git rev-parse --git-dir` 명령으로 확인하세요. git이 없는 환경에서는 파일 백업 방식으로 대체하는 것이 안전합니다.

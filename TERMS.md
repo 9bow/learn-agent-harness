@@ -11,10 +11,10 @@
 | Progressive Disclosure | 점진적 공개 | 필요한 수준의 메타데이터·지침·자료를 단계적으로 불러오는 방식 | [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) |
 | Context Engineering | 컨텍스트 엔지니어링 | 작업에 필요한 지침·자료·상태를 선택·구성·감사하는 설계 활동 | [Harness engineering](https://openai.com/index/harness-engineering/) |
 | Tool Schema | 도구 스키마 | 도구 입력·출력·오류 계약을 기계가 검증할 수 있게 정의한 형식 | [Tools](https://openai.github.io/openai-agents-js/guides/tools/) |
-| Model Context Protocol (MCP) | 모델 컨텍스트 프로토콜(MCP) | 모델 호스트와 외부 서버 간 도구·자료·프롬프트 상호운용 표준 | [MCP specification](https://modelcontextprotocol.io/specification/2025-11-25) |
+| Model Context Protocol (MCP) | 모델 컨텍스트 프로토콜(MCP) | 모델 호스트와 외부 서버 간 도구·자료·프롬프트 상호운용 표준 | [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) |
 | Agent2Agent Protocol (A2A) | 에이전트 간 프로토콜(A2A) | 독립 에이전트의 작업·메시지·산출물 교환을 위한 프로토콜 | [A2A specification](https://a2a-protocol.org/latest/specification/) |
 | Agent Card | 에이전트 카드 | 에이전트의 기능과 접속 정보를 알리는 A2A 메타데이터 | [A2A specification](https://a2a-protocol.org/latest/specification/) |
-| Least Privilege | 최소 권한 | 작업에 필요한 최소한의 권한만 부여하는 보안 원칙 | [MCP specification](https://modelcontextprotocol.io/specification/2025-11-25) |
+| Least Privilege | 최소 권한 | 작업에 필요한 최소한의 권한만 부여하는 보안 원칙 | [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) |
 | Deterministic Fixture | 결정론적 픽스처 | 같은 입력에서 재현 가능한 검증 결과를 만드는 테스트 고정 자료 | [SWE-bench harness](https://github.com/SWE-bench/SWE-bench/blob/main/docs/reference/harness.md) |
 | Evaluation Harness | 평가 하네스 | 고정 환경·입력·판정기로 에이전트의 결과를 반복 평가하는 시스템 | [Terminal-Bench](https://github.com/laude-institute/terminal-bench) |
 | Trace / Span | 트레이스 / 스팬 | 작업 전체와 그 안의 모델·도구·승인 이벤트를 나타내는 관측성 단위 | [OpenTelemetry GenAI](https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/) |
