@@ -17,6 +17,8 @@ references:
     url: https://openai.com/index/harness-engineering/
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 import { Aside } from '@astrojs/starlight/components';
 
 ## 실수 1: 제어 흐름 과도한 설계
@@ -62,7 +64,7 @@ async function runAgent(task: string) {
 ```
 
 <Aside type="note" title="모델이 빠르게 발전한다">
-  2026년의 모델은 2024년보다 훨씬 강력합니다. 복잡한 분기 로직을 작성하면 6개월 후 모델이 그 로직을 필요 없게 만듭니다. **하네스는 "뽑기 쉽게(rippable)"** 만들어야 합니다. 미세한 제어보다 단순한 구조가 장기적으로 유지보수 비용이 낮습니다.
+  요청 유형을 분류하는 규칙을 제거할 때는 기존 방식과 새 모델을 같은 사례로 평가하세요. 분류 오류와 비용, 지연 시간을 비교합니다. 파일 쓰기 권한, 승인 확인, 지출 한도처럼 반드시 지켜야 하는 조건은 실행기가 계속 검사해야 합니다.
 </Aside>
 
 ## 실수 2: 정적 하네스 설계
@@ -257,3 +259,5 @@ Confluence, Notion, 이메일, Slack에만 존재하는 지식은 에이전트�
 ## 요약
 
 Agent Harness의 흔한 실수는 과도한 제어, 정적 설계, 약한 문서, 피드백 부재, 인간 전용 지식입니다. 이 다섯 가지를 피하는 핵심 원칙은 **단순하고, 측정하고, 적응하라**입니다. 모델의 발전 속도를 감안하면 복잡한 하네스보다 단순하고 교체하기 쉬운 하네스가 더 오래 가치를 유지합니다.
+
+<Quiz client:visible section="09-production-best-practices" />

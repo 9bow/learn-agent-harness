@@ -21,6 +21,8 @@ references:
     url: https://agentskills.io/specification
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 import { Aside } from '@astrojs/starlight/components';
 
 ## 언제 멀티 에이전트가 필요한가?
@@ -216,3 +218,5 @@ def agent_b(message_from_a: AgentMessage) -> AgentMessage:
 Multi-Agent 오케스트레이션은 Supervisor(중앙 조율), P2P(직접 핸드오프), Hierarchical(계층 구조) 세 가지 핵심 패턴으로 구성됩니다. 패턴 선택은 태스크 규모, 병렬화 필요성, 디버깅 용이성을 기준으로 합니다. 조직·런타임 경계를 넘는 위임은 A2A, 반복 가능한 업무 절차는 Agent Skills를 검토할 수 있습니다. 최소 에이전트 원칙과 명확한 인터페이스가 안정적인 시스템의 기반입니다.
 
 Section 02 학습을 완료했습니다. 다음 Section 03에서는 세 축 중 첫 번째인 **Context Engineering**을 심화 학습합니다.
+
+<Quiz client:visible section="02-agentic-loop" />

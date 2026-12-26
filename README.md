@@ -12,8 +12,8 @@ S/W Engineer를 위한 Agent Harness 종합 학습 사이트입니다. AI 에이
 
 - 10개 섹션
 - 48개 학습 챕터 + 홈 문서 1개
-- 10개 섹션별 퀴즈 JSON 데이터
-- Astro 6 + Starlight + React 기반
+- 각 섹션 마지막 장에서 풀 수 있는 퀴즈 10세트
+- Astro 7 + Starlight + React 기반
 
 ## 커리큘럼
 
@@ -24,11 +24,13 @@ S/W Engineer를 위한 Agent Harness 종합 학습 사이트입니다. AI 에이
 5. 안전성과 Guardrails: 권한, 샌드박스, 정책, Human-in-the-loop
 6. 주요 Agent SDK 비교: Claude, OpenAI Agents SDK, LangGraph, MAF 전환, CrewAI, Mastra, ADK, AgentCore, AI SDK 7
 7. Harness 직접 구현하기: 아키텍처, Agent Core, Tool Registry, Context Manager, Persistence
-8. 평가와 벤치마크: SWE-bench의 한계, Terminal-Bench 2.1/3.0, 평가 하니스, tracing, A/B 테스트
+8. 평가와 벤치마크: SWE-bench의 한계, Terminal-Bench 2.1/3.0, 평가 하네스, tracing, A/B 테스트
 9. 프로덕션 운영과 모범 사례: 로드맵, AGENTS.md, CI/CD, 비용 최적화
 10. 미래 전망과 고급 주제: 장기 메모리, 멀티모달, 분산 에이전트, 커리어 변화
 
 ## 로컬 개발
+
+Node.js 22.23.4 이상과 pnpm 10을 사용합니다.
 
 ```bash
 pnpm install

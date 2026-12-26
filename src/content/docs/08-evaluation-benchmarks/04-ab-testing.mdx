@@ -19,6 +19,8 @@ references:
     url: https://docs.anthropic.com/en/docs/test-and-evaluate
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 import { Aside } from '@astrojs/starlight/components';
 
 ## Harness는 소프트웨어다
@@ -225,3 +227,5 @@ async function analyzeFailures(traces: TraceEvent[][]): Promise<ImprovementOppor
 <Aside type="note" title="성능 고원 (Plateau) 대처">
 개선을 반복하다 보면 더 이상 쉽게 개선되지 않는 고원 구간에 도달합니다. 이 시점이 바로 **모델 업그레이드** 를 고려할 때입니다. Harness로 뽑을 수 있는 성능을 최대화한 뒤 모델을 교체하는 것이 비용 효율적입니다.
 </Aside>
+
+<Quiz client:visible section="08-evaluation-benchmarks" />

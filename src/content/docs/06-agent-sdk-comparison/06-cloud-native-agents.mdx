@@ -26,6 +26,8 @@ references:
     url: https://ai-sdk.dev/docs/ai-sdk-ui/chatbot
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 import { Aside } from '@astrojs/starlight/components';
 
 ## 클라우드 네이티브 vs 자체 호스팅
@@ -326,3 +328,5 @@ AI SDK 7은 `stepCountIs`를 `isStepCount`로 바꾸고 스트림 응답 변환�
 ## 요약
 
 Google ADK는 Gemini 최적화와 Vertex AI 통합으로 Google Cloud 환경에서 강력한 멀티에이전트 파이프라인을 제공합니다. AWS Bedrock Agents는 Lambda 기반 Action Groups와 Knowledge Bases RAG를 통해 완전 관리형 에이전트 서비스를 제공합니다. Vercel AI SDK는 React 훅과 스트리밍 설계로 프론트엔드와 에이전트의 통합에 특화되어 있습니다. 클라우드 네이티브 서비스는 운영 부담을 줄이는 대신 벤더 종속성과 커스터마이징 제한을 감수해야 합니다.
+
+<Quiz client:visible section="06-agent-sdk-comparison" />

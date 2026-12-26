@@ -17,6 +17,8 @@ references:
     url: https://modelcontextprotocol.io/docs
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 import { Aside } from '@astrojs/starlight/components';
 
 ## 도구 목록은 토큰을 먹는다
@@ -208,3 +210,5 @@ def apply_tool_mask(logits, disabled_tools, tokenizer):
 ## 요약
 
 Lazy Discovery는 필요한 도구만 적시에 로드하여 컨텍스트 예산을 절약합니다. 키워드 점수 기반 검색으로 태스크와 관련된 상위 K개 도구를 선별하고, 점진적 공개로 태스크 단계마다 필요한 도구를 추가합니다. 자체 호스팅 환경에서는 로짓 마스킹으로 KV-Cache를 보존하면서 도구를 비활성화할 수 있습니다.
+
+<Quiz client:visible section="04-tool-system-mcp" />

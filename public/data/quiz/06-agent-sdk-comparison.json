@@ -4,11 +4,11 @@
     "question": "Anthropic Claude SDK에서 에이전트 루프를 구현할 때 핵심이 되는 API 기능은?",
     "options": [
       "Streaming API",
-      "Tool Use (Function Calling)",
+      "Fine-tuning API",
       "Batch Processing API",
-      "Fine-tuning API"
+      "Tool Use (Function Calling)"
     ],
-    "answer": 1,
+    "answer": 3,
     "explanation": "Claude에서 에이전트 루프의 핵심은 Tool Use입니다. 모델이 도구 호출을 결정하면 SDK가 tool_use 블록을 반환하고, 개발자는 이를 실행한 후 tool_result를 다시 전달하는 루프를 구성합니다."
   },
   {
@@ -16,11 +16,11 @@
     "question": "OpenAI Agents SDK의 'Handoff' 기능이 해결하는 문제는?",
     "options": [
       "API 인증 관리",
-      "한 에이전트에서 다른 에이전트로 제어권을 넘기는 멀티 에이전트 협력",
       "모델 버전 관리",
+      "한 에이전트에서 다른 에이전트로 제어권을 넘기는 멀티 에이전트 협력",
       "토큰 비용 계산"
     ],
-    "answer": 1,
+    "answer": 2,
     "explanation": "Handoff는 한 에이전트가 자신의 전문 범위를 벗어난 작업을 다른 특화 에이전트에게 위임하는 메커니즘입니다. 예를 들어 일반 에이전트가 코드 작성 에이전트에게 핸드오프합니다."
   },
   {
@@ -51,12 +51,12 @@
     "id": "q5",
     "question": "CrewAI에서 'Crew'와 'Task'의 관계는?",
     "options": [
-      "Crew는 Task의 하위 개념이다",
       "Crew는 여러 전문화된 Agent의 팀이고, Task는 Crew가 수행하는 작업 단위이다",
+      "Crew는 Task의 하위 개념이다",
       "Crew와 Task는 동의어이다",
       "Task가 여러 Crew를 관리한다"
     ],
-    "answer": 1,
+    "answer": 0,
     "explanation": "CrewAI에서 Crew는 역할이 다른 Agent들(연구자, 작가, 검토자 등)로 구성된 팀입니다. Task는 이 Crew가 수행할 구체적인 작업으로, 각 Task를 담당 Agent에게 배정합니다."
   },
   {
@@ -64,11 +64,11 @@
     "question": "AWS Bedrock Agent의 클라우드 네이티브 장점은?",
     "options": [
       "오픈소스로 무료 사용 가능",
-      "AWS 생태계(S3, Lambda, DynamoDB 등)와 네이티브 통합",
       "가장 많은 오픈소스 LLM 지원",
+      "AWS 생태계(S3, Lambda, DynamoDB 등)와 네이티브 통합",
       "온프레미스 배포 전용"
     ],
-    "answer": 1,
+    "answer": 2,
     "explanation": "AWS Bedrock Agent는 S3, Lambda, DynamoDB, Knowledge Base 등 AWS 서비스와 기본 통합됩니다. 이미 AWS 인프라를 사용하는 팀이라면 추가 통합 작업 없이 강력한 에이전트를 구축할 수 있습니다."
   },
   {
@@ -76,11 +76,11 @@
     "question": "SDK 선택 시 '벤더 종속성(Vendor Lock-in)'을 고려해야 하는 이유는?",
     "options": [
       "모든 SDK는 동일한 인터페이스를 사용하기 때문에",
-      "특정 SDK에 깊이 의존하면 나중에 다른 모델이나 플랫폼으로 전환하기 어려워질 수 있기 때문에",
       "SDK 비용이 너무 높기 때문에",
+      "특정 SDK에 깊이 의존하면 나중에 다른 모델이나 플랫폼으로 전환하기 어려워질 수 있기 때문에",
       "오픈소스 SDK는 품질이 낮기 때문에"
     ],
-    "answer": 1,
+    "answer": 2,
     "explanation": "특정 SDK의 독자적 기능에 깊이 의존하면 다른 모델이나 플랫폼으로 전환할 때 많은 재작업이 필요합니다. MCP 같은 표준 인터페이스를 활용하면 이식성을 높일 수 있습니다."
   },
   {
@@ -88,35 +88,35 @@
     "question": "소규모 팀(1~5명)이 빠르게 에이전트 프로토타입을 만들 때 가장 적합한 접근은?",
     "options": [
       "직접 모든 인프라를 처음부터 구축",
-      "LangGraph나 CrewAI 같은 고수준 프레임워크 사용",
+      "단순 API 호출만 사용하고 에이전트 기능 없이 시작",
       "엔터프라이즈 클라우드 솔루션만 사용",
-      "단순 API 호출만 사용하고 에이전트 기능 없이 시작"
+      "LangGraph나 CrewAI 같은 고수준 프레임워크 사용"
     ],
-    "answer": 1,
+    "answer": 3,
     "explanation": "소규모 팀은 빠른 프로토타이핑이 중요합니다. LangGraph나 CrewAI는 에이전트 패턴을 추상화하여 핵심 비즈니스 로직에 집중할 수 있게 해줍니다."
   },
   {
     "id": "q9",
     "question": "Claude SDK에서 streaming을 활용할 때의 주요 이점은?",
     "options": [
-      "API 비용이 줄어든다",
       "사용자가 응답이 생성되는 것을 실시간으로 볼 수 있어 사용자 경험이 개선된다",
+      "API 비용이 줄어든다",
       "더 정확한 응답이 생성된다",
       "컨텍스트 윈도우가 커진다"
     ],
-    "answer": 1,
+    "answer": 0,
     "explanation": "Streaming은 전체 응답이 완성될 때까지 기다리지 않고 생성되는 토큰을 실시간으로 전달합니다. 긴 응답의 경우 사용자가 즉시 결과를 보기 시작할 수 있어 체감 속도가 크게 개선됩니다."
   },
   {
     "id": "q10",
     "question": "LangGraph의 체크포인트(Checkpoint) 기능의 역할은?",
     "options": [
-      "에이전트 실행 비용을 체크한다",
       "워크플로우의 중간 상태를 저장하여 실패 시 해당 지점부터 재시작할 수 있게 한다",
+      "에이전트 실행 비용을 체크한다",
       "에이전트 출력의 품질을 점수로 매긴다",
       "팀원 간 코드 리뷰를 요청한다"
     ],
-    "answer": 1,
+    "answer": 0,
     "explanation": "체크포인트는 긴 에이전트 워크플로우에서 각 단계의 상태를 영구 저장합니다. 네트워크 오류나 프로세스 종료로 실패해도 처음부터 재시작하지 않고 마지막 체크포인트부터 재개합니다."
   },
   {
@@ -137,10 +137,10 @@
     "options": [
       "관찰 가능성(Observability) 지원",
       "오류 처리 및 재시도 메커니즘",
-      "SDK 로고 디자인",
-      "활성 커뮤니티와 유지보수 현황"
+      "활성 커뮤니티와 유지보수 현황",
+      "SDK 로고 디자인"
     ],
-    "answer": 2,
+    "answer": 3,
     "explanation": "SDK 로고 디자인은 기능적 선택 기준이 아닙니다. 프로덕션에서는 관찰 가능성, 오류 처리, 커뮤니티 지원, 보안, 성능 등 실질적인 운영 요소가 중요합니다."
   },
   {
@@ -159,12 +159,12 @@
     "id": "q14",
     "question": "OpenAI 입력 가드레일이 도구 부작용 전에 완료되도록 설정하는 값은?",
     "options": [
-      "run_in_parallel=False",
       "run_in_parallel=True",
+      "run_in_parallel=False",
       "max_turns=0",
       "context=None"
     ],
-    "answer": 0,
+    "answer": 1,
     "explanation": "기본 입력 가드레일은 에이전트와 병렬 실행됩니다. run_in_parallel=False로 검사를 먼저 끝내고, 도구 실행 경계의 인가는 별도로 유지합니다."
   }
 ]

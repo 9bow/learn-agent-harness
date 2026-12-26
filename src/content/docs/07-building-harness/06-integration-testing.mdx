@@ -20,6 +20,8 @@ references:
     url: https://vitest.dev/guide/testing-types
 ---
 
+import Quiz from '../../../components/learning/Quiz';
+
 import { Aside } from '@astrojs/starlight/components';
 
 ## 멀티모델 아키텍처: 5가지 역할
@@ -267,3 +269,5 @@ class DebugLLMClient implements LLMClient {
 <Aside type="note" title="프로덕션 디버깅">
 프로덕션에서는 `DebugLLMClient` 를 항상 활성화하되, 로그 레벨을 `debug` 로 설정해 기본적으로 출력하지 않도록 합니다. 문제 발생 시 로그 레벨만 바꾸면 즉시 상세 로그를 볼 수 있습니다.
 </Aside>
+
+<Quiz client:visible section="07-building-harness" />
