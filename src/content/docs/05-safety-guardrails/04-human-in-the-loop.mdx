@@ -17,9 +17,8 @@ references:
     url: https://openai.com/index/harness-engineering/
 ---
 
-import Quiz from '../../../components/learning/Quiz';
-
 import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../components/learning/Quiz';
 
 ## 자율도 스펙트럼
 
@@ -126,9 +125,8 @@ async function requestHumanReview(req: HumanReviewRequest): Promise<Decision> {
   return decision;
 }
 
-function getDefaultDecision(urgency: string): Decision {
-  // 긴급도에 따라 타임아웃 기본값 결정
-  // 응답 부재를 승인으로 간주하지 않음
+function getDefaultDecision(_urgency: string): Decision {
+  // 응답 없음은 승인 증거가 아니다. 취소하거나 대기 상태를 유지한다.
   return { approved: false };
 }
 ```

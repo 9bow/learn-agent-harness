@@ -65,8 +65,9 @@ class PromptComposer {
 
   compose(options?: { suffix?: string; base?: string }): string {
     if (options?.base) {
-      // SubAgentSpec의 override: 기본 섹션 무시
-      return [options.base, options.suffix].filter(Boolean).join('\n\n');
+      // 기본 역할을 교체할 때도 필수 섹션은 남긴다.
+      const required = this.sections.filter(s => s.required).map(s => s.content);
+      return [...required, options.base, options.suffix].filter(Boolean).join('\n\n');
     }
 
     const sorted = [...this.sections].sort((a, b) => b.priority - a.priority);
@@ -80,23 +81,24 @@ class PromptComposer {
   // 토큰 예산 초과 시 낮은 우선순위 섹션 제거
   composeWithBudget(maxTokens: number): string {
     const sorted = [...this.sections].sort((a, b) => b.priority - a.priority);
-    const selected: PromptSection[] = [];
-    let tokenCount = 0;
-
-    for (const section of sorted) {
-      const sectionTokens = estimateTokens(section.content);
-      if (tokenCount + sectionTokens <= maxTokens || section.required) {
-        selected.push(section);
-        tokenCount += sectionTokens;
-      }
+    const selected = new Set(sorted.filter(s => s.required));
+    const render = () => sorted.filter(s => selected.has(s)).map(s => s.content).join('\n\n---\n\n');
+    if (estimateTokens(render()) > maxTokens) {
+      throw new Error("필수 지시가 컨텍스트 예산을 초과합니다");
     }
-
-    return selected.map(s => s.content).join('\n\n---\n\n');
+    for (const section of sorted) {
+      if (section.required) continue;
+      selected.add(section);
+      if (estimateTokens(render()) > maxTokens) selected.delete(section);
+    }
+    return render();
   }
 }
 ```
 
-## 표준 섹션 우선순위 체계
+## 실습용 섹션 우선순위
+
+여기서는 숫자가 클수록 먼저 배치합니다. 03장의 조합 예시와 숫자 방향이 다르므로 두 코드를 합칠 때 기준을 통일하세요. 필수 지시와 구분자가 들어갈 공간부터 확보한 뒤 선택 섹션을 추가합니다.
 
 ```typescript
 // 권장 우선순위 기준
@@ -211,7 +213,10 @@ class EventReminder {
   getReminders(context: AgentContext): string[] {
     return this.rules
       .filter(rule => this.shouldTrigger(rule, context))
-      .map(rule => rule.message);
+      .map(rule => {
+        this.recordTriggered(rule.id);
+        return rule.message;
+      });
   }
 
   private shouldTrigger(rule: ReminderRule, ctx: AgentContext): boolean {
@@ -286,7 +291,11 @@ while (turns < maxTurns) {
     });
   }
 
-  const response = await this.deps.llmClient.complete({ ... });
+  const response = await this.deps.llmClient.complete({
+    system: this.buildSystemPrompt(),
+    messages: this.conversationHistory,
+    tools: this.getAvailableTools(),
+  });
   // ...
 }
 ```

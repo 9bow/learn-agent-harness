@@ -17,9 +17,8 @@ references:
     url: https://openai.com/index/harness-engineering/
 ---
 
-import Quiz from '../../../components/learning/Quiz';
-
 import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../components/learning/Quiz';
 
 ## 실수 1: 제어 흐름 과도한 설계
 
@@ -174,6 +173,7 @@ async function evaluateAndAdaptHarness(
 // harness/feedback-loop.ts
 interface AgentRun {
   id: string
+  timestamp: number
   task: string
   model: string
   success: boolean
@@ -193,9 +193,11 @@ class FeedbackCollector {
 
   getWeeklyReport(): Record<string, unknown> {
     const recent = this.runs.filter(
-      r => Date.now() - r.id.timestamp < 7 * 24 * 60 * 60 * 1000
+      r => Date.now() - r.timestamp < 7 * 24 * 60 * 60 * 1000
     )
+    if (recent.length === 0) return { count: 0 };
     return {
+      count: recent.length,
       successRate: recent.filter(r => r.success).length / recent.length,
       topErrors: this.groupBy(recent.filter(r => !r.success), 'errorType'),
       avgTokens: recent.reduce((sum, r) => sum + r.tokensUsed, 0) / recent.length,

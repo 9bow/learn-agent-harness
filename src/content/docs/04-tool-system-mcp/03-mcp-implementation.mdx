@@ -20,6 +20,12 @@ references:
     url: https://ts.sdk.modelcontextprotocol.io/v2/servers/resources.html
   - title: "MCP authorization"
     url: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+  - title: "SDK v2 first client"
+    url: https://ts.sdk.modelcontextprotocol.io/v2/get-started/first-client.html
+    accessed: "2026-12-26"
+  - title: "SDK v2 HTTP transport"
+    url: https://ts.sdk.modelcontextprotocol.io/v2/serving/http.html
+    accessed: "2026-10-05"
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -41,7 +47,7 @@ SDK: 버전·capability·resultType 처리
 
 ## 프로젝트 설정
 
-Node.js 20 이상을 사용하는 별도 실습 디렉터리에서 실행합니다. SDK v2는 ES module 패키지입니다.
+Node.js 20 이상을 사용하는 별도 실습 디렉터리에서 실행합니다. [TypeScript SDK v2](https://ts.sdk.modelcontextprotocol.io/v2/)는 ES module 패키지입니다.
 
 ```bash
 npm init -y
@@ -49,6 +55,7 @@ npm pkg set type=module
 npm install @modelcontextprotocol/server@2 @modelcontextprotocol/client@2 zod@4
 npm install -D typescript @types/node tsx
 mkdir -p src workspace
+printf 'hello\n' > workspace/example.txt
 ```
 
 `tsx`로 TypeScript를 직접 실행합니다. 설치 결과의 lockfile도 함께 보관해 같은 SDK 버전을 재현합니다.
@@ -57,13 +64,13 @@ mkdir -p src workspace
 
 `src/server.ts`에 서버 생성 함수를 정의합니다. `registerTool`은 Zod 스키마로 JSON Schema를 만들고 실행 전 인수를 검사합니다. 별도의 `tools/list`·`tools/call` 핸들러를 수동으로 작성할 필요가 없습니다.
 
-다음 예제는 `workspace` 아래의 기존 파일을 읽거나 덮어씁니다. 새 파일 생성과 디렉터리 생성은 범위에 포함하지 않습니다. 실제 경로를 검사하므로 `../workspace-other`와 외부 심볼릭 링크를 거부합니다.
+기본 서버는 `workspace` 아래의 기존 파일을 읽는 도구만 등록합니다. 변경할 파일 경로와 내용을 검토하는 승인 함수를 직접 연결한 경우에만 기존 파일을 덮어쓸 수 있습니다. 새 파일과 디렉터리는 만들지 않습니다. 실제 경로를 검사해 `../workspace-other`와 외부를 가리키는 심볼릭 링크를 거부합니다.
 
 ```typescript
 // src/server.ts
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import { readFile, writeFile, realpath } from 'node:fs/promises';
+import { readFile, open, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
 const workspace = await realpath('./workspace');
@@ -77,7 +84,9 @@ async function resolveFile(requested: string): Promise<string> {
   return resolved;
 }
 
-export function createServer(): McpServer {
+type ApproveWrite = (file: string, content: string) => Promise<boolean>;
+
+export function createServer(approveWrite?: ApproveWrite): McpServer {
   const server = new McpServer({ name: 'file-system-server', version: '1.0.0' });
 
   server.registerTool('read_file', {
@@ -87,13 +96,23 @@ export function createServer(): McpServer {
     content: [{ type: 'text', text: await readFile(await resolveFile(requested), 'utf8') }],
   }));
 
-  server.registerTool('write_file', {
-    description: 'Replace an existing workspace file after host authorization',
-    inputSchema: z.object({ path: z.string(), content: z.string() }),
-  }, async ({ path: requested, content }) => {
-    await writeFile(await resolveFile(requested), content, 'utf8');
-    return { content: [{ type: 'text', text: `Saved: ${requested}` }] };
-  });
+  if (approveWrite) {
+    server.registerTool('write_file', {
+      description: 'Replace an existing workspace file after host authorization',
+      inputSchema: z.object({ path: z.string(), content: z.string() }),
+    }, async ({ path: requested, content }) => {
+      const file = await resolveFile(requested);
+      if (await approveWrite(file, content) !== true) throw new Error('Write denied');
+      const handle = await open(file, 'r+');
+      try {
+        await handle.truncate(0);
+        await handle.writeFile(content, 'utf8');
+      } finally {
+        await handle.close();
+      }
+      return { content: [{ type: 'text', text: `Saved: ${requested}` }] };
+    });
+  }
 
   server.registerResource('settings', 'config://app/settings', {
     mimeType: 'application/json',
@@ -107,7 +126,7 @@ export function createServer(): McpServer {
 ```
 
 <Aside type="caution" title="실습의 권한 경계">
-  스키마 검사는 실행 승인이나 OS 격리를 대신하지 않습니다. 쓰기 도구는 호스트의 승인 정책과 서버 계정 권한으로 제한합니다. 다른 프로세스가 검사와 실행 사이에 파일·링크를 바꿀 수 있는 환경에서는 디렉터리 핸들 기반 접근이나 격리된 마운트도 필요합니다. 큰 파일에는 읽기 크기 제한을 추가합니다.
+  스키마 검사는 실행 승인이나 OS 격리를 대신하지 않습니다. 쓰기 도구는 호스트의 승인 정책과 서버 계정 권한으로 제한합니다. 검사와 실제 사용 사이에 다른 프로세스가 파일이나 링크를 바꿀 수 있는 환경(TOCTOU)에서는 디렉터리 핸들 기반 접근이나 격리된 마운트도 필요합니다. 실습은 비밀 정보가 없는 소규모 파일만 대상으로 합니다. 큰 파일에는 읽기 크기 제한을 두고, 쓰기 도중 실패에 대비해 원본 복구 절차를 마련합니다.
 </Aside>
 
 ## Stdio로 실행
@@ -119,7 +138,7 @@ export function createServer(): McpServer {
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createServer } from './server.js';
 
-void serveStdio(createServer);
+serveStdio(() => createServer());
 console.error('MCP server is ready on stdio');
 ```
 
@@ -129,7 +148,7 @@ console.error('MCP server is ready on stdio');
 npx @modelcontextprotocol/inspector npx tsx src/stdio.ts
 ```
 
-Inspector가 서버 프로세스를 실행하므로 같은 서버를 별도로 시작하지 않습니다. `workspace/example.txt`를 만든 뒤 `read_file`을 호출하고, 외부 경로가 거부되는지도 확인합니다.
+Inspector가 서버 프로세스를 실행하므로 같은 서버를 별도로 시작하지 않습니다. 기본 설정에서 `tools/list`에 `read_file`만 나오는지 확인하고 `example.txt`를 읽습니다. 같은 도구에 `../package.json`을 전달하면 읽기가 거부되어야 합니다.
 
 ## Resources 구현
 
@@ -156,6 +175,7 @@ server.registerResource('document',
 
 ```bash
 npm install @modelcontextprotocol/express@2 @modelcontextprotocol/node@2 express
+npm install -D @types/express
 ```
 
 ```typescript
@@ -166,7 +186,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createServer } from './server.js';
 
 const app = createMcpExpressApp();
-const handler = toNodeHandler(createMcpHandler(createServer));
+const handler = toNodeHandler(createMcpHandler(() => createServer()));
 app.all('/mcp', (req, res) => void handler(req, res, req.body));
 app.listen(3000, '127.0.0.1');
 ```
@@ -231,6 +251,8 @@ try {
   await client.close();
 }
 ```
+
+프로젝트 루트에서 `npx tsx src/client.ts`를 실행합니다. 도구 목록에 `read_file`이 있고 예제 파일에서 `hello`, 설정 리소스에서 `light`를 받았는지 확인합니다. Stdio 서버의 실행 파일, 인수, 환경 변수와 OS 권한도 함께 검토하세요.
 
 `connect()` 이후에도 모든 서버가 동일한 명세를 사용하는 것은 아닙니다. SDK가 지원하는 프로토콜과 상대 서버의 지원 버전을 함께 확인합니다. 이전 명세와의 연결은 SDK의 호환 모드가 처리합니다.
 

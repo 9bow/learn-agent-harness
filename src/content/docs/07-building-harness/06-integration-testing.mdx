@@ -15,14 +15,13 @@ references:
   - title: "Vitest Testing Framework"
     url: https://vitest.dev/
   - title: "Anthropic API Error Handling"
-    url: https://docs.anthropic.com/en/api/errors
+    url: https://platform.claude.com/docs/en/api/errors
   - title: "Testing Async Code Patterns"
     url: https://vitest.dev/guide/testing-types
 ---
 
-import Quiz from '../../../components/learning/Quiz';
-
 import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../components/learning/Quiz';
 
 ## 멀티모델 아키텍처: 5가지 역할
 
@@ -113,6 +112,8 @@ LLM에 JSON 출력을 요청할 때는 시스템 프롬프트에 "반드시 유�
 
 ## 에러 처리 패턴
 
+아래 예제는 [다시 실행해도 같은 효과가 나는 요청](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html)에서 일시적 과부하나 요청 한도 초과 응답을 받았을 때만 다시 시도합니다. 연결이 끊겨 앞선 쓰기 요청의 성공 여부를 모르면 먼저 처리 상태를 확인합니다.
+
 ```typescript
 // 재시도 로직: 지수 백오프
 async function withRetry<T>(
@@ -143,7 +144,7 @@ function isRetryableError(error: unknown): boolean {
   if (error instanceof APIError) {
     return [429, 503, 529].includes(error.status); // Rate limit, 서비스 불가, 과부하
   }
-  return error instanceof TypeError; // 네트워크 오류
+  return false; // 잘못된 인수 등 원인이 불분명한 예외는 다시 시도하지 않는다
 }
 ```
 
@@ -188,16 +189,21 @@ describe('MainAgent 통합 테스트', () => {
     ]);
 
     const registry = new ToolRegistry();
+    const readPaths: string[] = [];
     registry.register({
       name: 'read_file',
       description: 'test',
       inputSchema: {},
-      execute: async () => 'Hello World',
+      execute: async (input) => {
+        readPaths.push((input as { path: string }).path);
+        return 'Hello World';
+      },
     });
 
     const agent = new MainAgent({
       llmClient: mockLLM,
       toolRegistry: registry,
+      verifyCompletion: async (_task, output) => output.includes('Hello World'), // 테스트 전용
       sessionStore: new InMemorySessionStore(),
       promptComposer: new PromptComposer(),
       approvalManager: new NoOpApprovalManager(),
@@ -206,6 +212,7 @@ describe('MainAgent 통합 테스트', () => {
 
     const result = await agent.run('/test.txt 파일을 읽어주세요');
 
+    expect(readPaths).toEqual(['/test.txt']);
     expect(result.success).toBe(true);
     expect(result.output).toContain('Hello World');
     expect(result.turns).toBe(2);

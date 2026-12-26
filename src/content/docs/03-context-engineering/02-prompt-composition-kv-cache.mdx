@@ -1,17 +1,17 @@
 ---
 title: 프롬프트 조합과 KV-Cache 최적화
-description: 우선순위 기반 모듈형 프롬프트 조합 기법과 프롬프트 캐시의 적중 조건과 비용 계산을 배웁니다.
+description: 우선순위에 따라 프롬프트를 조합하고 캐시의 적중 조건과 비용을 계산합니다.
 sidebar:
   order: 2
 learning_objectives:
   - 우선순위 기반 모듈형 프롬프트 조합 방식을 구현할 수 있다
-  - 캐시 읽기·쓰기와 출력 비용을 구분해 절감 효과를 계산할 수 있다
+  - 캐시 유효 기간과 읽기·쓰기, 출력 비용을 구분해 절감 효과를 계산할 수 있다
   - Append-only 컨텍스트와 캐시 브레이크포인트를 실제 코드에 적용할 수 있다
 estimated_minutes: 30
 references:
   - title: "Context engineering lessons from Manus"
     url: https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
-  - title: "OpenDev: Building AI Coding Agents for the Terminal"
+  - title: "OpenDev - Building Effective AI Coding Agents for the Terminal"
     url: https://arxiv.org/abs/2603.05344
   - title: "What is Context Engineering? - Philipp Schmid"
     url: https://www.philschmid.de/context-engineering
@@ -33,7 +33,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 우선순위 기반 프롬프트 조합
 
-OpenDev 연구에서 제안된 방식은 프롬프트 섹션에 **우선순위 번호(10~95)**를 부여하여 조합 순서와 컨텍스트 압박 시 생략 순서를 결정합니다.
+OpenDev 논문 부록 K의 분류를 참고해 이 예제에서는 프롬프트 섹션에 **우선순위 번호(10~95)**를 부여하여 조합 순서와 컨텍스트 압박 시 생략 순서를 결정합니다.
 
 ```typescript
 interface PromptSection {
@@ -83,13 +83,13 @@ function assemblePrompt(
 
 **KV-Cache(Key-Value Cache)**는 트랜스포머 어텐션 메커니즘에서 이미 계산한 키-값 쌍을 재사용하는 기술입니다. 같은 프롬프트 prefix가 반복될 때 재계산을 건너뜁니다.
 
-다음은 일반 입력이 $3/100만 토큰, 캐시 읽기가 $0.30인 경우의 단가 예시입니다. 전체 요청 비용에는 출력과 최초 캐시 쓰기도 포함됩니다.
+아래 금액은 캐시 읽기 단가가 일반 입력의 10%라고 가정한 계산 예시입니다. 실제 요청 비용을 비교할 때는 모델별 캐시 쓰기 단가와 출력 비용도 포함합니다.
 
 ```
 캐시 미스 토큰 비용: $3.00 / 1M tokens
 캐시 히트 토큰 비용: $0.30 / 1M tokens
 ──────────────────────────────────────
-비용 절감:           10배 (90% 감소)
+입력 100만 토큰을 모두 캐시에서 읽을 때 절약하는 금액: $2.70 (입력 비용의 90%)
 ```
 
 <Aside type="note" title="KV-Cache 조건">
@@ -177,7 +177,7 @@ const response = await anthropic.messages.create({
 ```
 
 <Aside type="tip" title="제공자별 캐시 지속 시간">
-  2026-10-23 공식 문서 기준, Anthropic은 5분 또는 1시간 TTL을 지원합니다. OpenAI는 모델 세대에 따라 다릅니다. GPT-5.6 이상은 `prompt_cache_options.ttl`의 `30m`·Responses API의 `12h`를 사용하며 캐시 쓰기 비용도 발생합니다. 이전 모델의 `prompt_cache_retention`과 섞지 말고, 사용 모델의 조건과 usage를 확인하세요.
+  2026-12-26 공식 문서 기준, Anthropic은 기본 5분 또는 선택적 1시간 TTL을 지원합니다. OpenAI는 모델 세대에 따라 다릅니다. GPT-5.6 이상은 `prompt_cache_options.ttl`의 `30m`·Responses API의 `12h`를 사용하며 캐시 쓰기 비용도 발생합니다. 이전 모델의 `prompt_cache_retention`과 섞지 말고, 사용 모델의 최소 접두사 길이와 usage의 캐시 읽기·쓰기 토큰을 확인하세요.
 </Aside>
 
 압축은 캐시 재계산 비용을 발생시키지만 긴 컨텍스트와 지연을 줄일 수 있습니다. 캐시 유지를 위해 오래된 오류나 잘못된 결론을 계속 남겨 두지 않습니다. 입력 길이·캐시 가능 최소 길이·실제 cache hit를 함께 측정합니다.
@@ -190,4 +190,4 @@ const response = await anthropic.messages.create({
 
 ## 요약
 
-프롬프트 조합은 우선순위를 부여한 모듈 단위로 설계하고, KV-Cache를 최대화하려면 안정적인 내용을 앞에, 동적 내용을 뒤에 배치해야 합니다. 캐시 읽기 단가와 전체 비용 절감을 구분하고, 쓰기·출력·압축 비용까지 계산해야 합니다. 캐시 정책은 모델·제공자별로 다릅니다.
+프롬프트 조합은 우선순위를 부여한 모듈 단위로 설계하고, KV-Cache를 최대화하려면 안정적인 내용을 앞에, 동적 내용을 뒤에 배치해야 합니다. 캐시 읽기 단가와 전체 비용 절감을 구분하고, 쓰기·출력·압축 비용까지 계산해야 합니다. 내용을 뒤에 추가하고 필요한 지점에 캐시 경계를 명시하되, 모델과 제공자별 캐시 정책을 확인합니다.

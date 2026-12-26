@@ -15,17 +15,16 @@ references:
     url: https://www.anthropic.com/research/building-effective-agents
   - title: "Statistical Significance in A/B Testing"
     url: https://statisticsbyjim.com/hypothesis-testing/statistical-significance/
-  - title: "Anthropic Evaluation Framework"
-    url: https://docs.anthropic.com/en/docs/test-and-evaluate
+  - title: "Demystifying evals for AI agents"
+    url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 ---
 
-import Quiz from '../../../components/learning/Quiz';
-
 import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../components/learning/Quiz';
 
 ## Harness는 소프트웨어다
 
-Harness를 "설정 파일" 처럼 다루면 개선이 느려집니다. Harness는 소프트웨어이며, **버전 관리, 테스트, 배포 주기** 가 필요합니다. Harness 변경 하나가 전체 에이전트 성능을 수 십 퍼센트 바꿀 수 있기 때문입니다.
+Harness를 "설정 파일" 처럼 다루면 개선이 느려집니다. Harness는 소프트웨어이며, **버전 관리, 테스트, 배포 주기** 가 필요합니다. 같은 모델을 사용해도 도구와 검증 절차를 변경하면 결과가 달라질 수 있습니다.
 
 ## Manus의 SGD 접근법
 
@@ -84,7 +83,7 @@ class HarnessVersionStore {
 
 ## A/B 실험 설계
 
-동일한 작업 표본을 두 하네스에 적용하고, 주 메트릭 차이로 결정을 내립니다.
+동일한 작업 표본을 두 하네스에 적용해 주 지표의 차이를 계산합니다. 성공률은 높을수록 좋지만 비용과 지연은 낮을수록 좋습니다. 아래 코드는 결과 수집 예시로 통계 검정은 구현하지 않았습니다. 품질, 안전 기준과 추정 불확실성을 검토하기 전에는 채택 결정을 보류합니다.
 
 ```text
                  ┌→ 기준 버전 실행 ─→ 기준 메트릭 ─┐
@@ -142,7 +141,7 @@ async function runExperiment(experiment: Experiment): Promise<ExperimentResult> 
 ```
 
 <Aside type="tip" title="샘플 크기 기준">
-표본 수는 기준 성공률, 최소 감지 효과, 검정력, 유의수준과 짝지은 설계 여부에 따라 달라집니다. 200개로 5%p 차이를 항상 검출할 수는 없습니다. 같은 작업의 두 결과를 짝지어 분석하고 신뢰구간을 보고합니다. 같은 저장소·사용자의 여러 작업이 서로 상관되면 그 단위로 묶어 불확실성을 추정합니다.
+표본 수는 기준 성공률, 최소 감지 효과, 검정력, 유의수준과 짝지은 설계 여부에 따라 달라집니다. 200개로 5%p 차이를 항상 검출할 수는 없습니다. 예를 들어 50개로 먼저 오류를 찾았다면, 별도 검증 표본은 검정력에 맞춰 설계합니다. 같은 작업의 두 결과를 짝지어 분석하고 신뢰구간을 보고합니다. 같은 저장소·사용자의 여러 작업이 서로 상관되면 그 단위로 묶어 불확실성을 추정합니다.
 </Aside>
 
 실험마다 격리된 작업 환경을 복원해 A의 파일 변경·캐시·메모리가 B에 누출되지 않도록 합니다. 반복 확인 후 가장 좋은 결과만 고르는 선택 편향을 피하려면 검증용 과제와 중단 기준을 사전에 정합니다.
@@ -158,7 +157,7 @@ Week 1:
   Day 5:   50개 샘플 빠른 실험 실행
 
 Week 2:
-  Day 1:   실험 결과 분석 → 채택/거부 결정
+  Day 1:   예비 실험 결과 분석 → 검증할 가설과 판정 기준 확정
   Day 2-3: 사전에 정한 표본·검정력으로 검증 실험
   Day 4:   프로덕션 배포 또는 다음 가설로 전환
   Day 5:   회고: 무엇을 배웠는가?
@@ -166,7 +165,7 @@ Week 2:
 
 ## 실패 분석 패턴
 
-트레이스 데이터에서 개선 기회를 찾는 체계적 방법입니다.
+트레이스 데이터에서 실패 패턴을 찾을 때는 [드리프트](https://docs.cloud.google.com/vertex-ai/docs/model-monitoring/overview)도 확인합니다. 지난달보다 어려운 작업의 비중이 늘었다면 전체 성공률이 낮아져도 하네스가 원인이라고 단정할 수 없습니다. 기준 기간과 최근 기간을 같은 작업 유형으로 나누고 입력 길이, 도구 오류율, 성공률을 비교하세요.
 
 ```typescript
 async function analyzeFailures(traces: TraceEvent[][]): Promise<ImprovementOpportunity[]> {

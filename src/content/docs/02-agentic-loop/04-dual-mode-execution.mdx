@@ -1,20 +1,26 @@
 ---
 title: Dual-Mode 실행
-description: Plan Mode와 Normal Mode를 명시적으로 분리하는 Dual-Mode 실행 패턴과 OpenDev의 6단계 실행 구조를 학습합니다.
+description: Plan Mode와 Normal Mode를 명시적으로 분리하는 Dual-Mode 실행 패턴과 OpenDev의 6단계를 응용한 실행 예제를 살펴봅니다.
 sidebar:
   order: 4
 learning_objectives:
   - Plan Mode와 Normal Mode의 도구 접근 차이를 설명할 수 있다
-  - 스키마 수준 권한 강제의 장점을 설명할 수 있다
-  - OpenDev의 6단계 실행 구조를 순서대로 설명할 수 있다
+  - 도구 스키마 필터링과 실행 시 권한 검사의 차이를 설명할 수 있다
+  - 학습용 6단계 실행 구조를 순서대로 설명할 수 있다
 estimated_minutes: 25
 references:
-  - title: "OpenDev: Building AI Coding Agents for the Terminal"
+  - title: "OpenDev - Building Effective AI Coding Agents for the Terminal"
     url: https://arxiv.org/abs/2603.05344
-  - title: "Claude Computer Use - Plan vs Execute"
+  - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
   - title: "Tool Use and Permission Systems"
     url: https://platform.openai.com/docs/guides/function-calling
+  - title: "Claude Code permission modes"
+    url: https://code.claude.com/docs/en/permission-modes
+    accessed: "2026-12-26"
+  - title: "Claude Code common workflows"
+    url: https://code.claude.com/docs/en/common-workflows
+    accessed: "2026-10-05"
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -26,7 +32,7 @@ import { Aside } from '@astrojs/starlight/components';
 Dual-Mode 실행은 **에이전트의 상태를 명시적으로 두 가지로 구분**합니다:
 
 - **Plan Mode**: 읽기 전용. 정보를 수집하고 계획을 수립합니다.
-- **Normal Mode (Execute Mode)**: 전체 접근. 실제 변경을 수행합니다.
+- **Normal Mode (Execute Mode)**: 정책이 허용한 범위에서만 실제 변경을 수행합니다.
 
 ## 모드별 도구 접근
 
@@ -40,7 +46,7 @@ Dual-Mode 실행은 **에이전트의 상태를 명시적으로 두 가지로 �
 | `delete_file` | **차단** | 허용 |
 | `call_api` | **차단** | 허용 |
 
-## 스키마 수준 강제
+## 도구 스키마 필터링과 실행 권한 검사
 
 도구 목록을 줄여 정상적인 선택 범위를 제한하고, 실행기에서도 현재 모드와 권한을 검사합니다. 스키마에서 이름을 숨기는 것만으로 실행 권한이 강제되지는 않습니다.
 
@@ -75,20 +81,20 @@ def run_agent(goal: str):
     plan_tools = get_available_tools(AgentMode.PLAN)
     plan = llm.complete(f"계획 수립: {goal}", tools=plan_tools)
 
-    # Execute Mode: 전체 도구 제공
+    # Execute Mode: 실행 단계에 허용한 도구 제공
     exec_tools = get_available_tools(AgentMode.EXECUTE)
     result = llm.complete(f"실행: {plan}", tools=exec_tools)
 
     return result
 ```
 
-<Aside type="tip" title="런타임 검사 vs 스키마 강제">
+<Aside type="tip" title="실행 시 한 번 더 확인하는 이유">
   스키마 필터링은 불필요한 도구 선택을 줄입니다. 모델이 목록 밖의 이름을 출력하거나 셸·MCP로 같은 효과를 요청할 수 있으므로, 실제 디스패치와 OS 권한에서 읽기 전용 정책을 다시 강제합니다.
 </Aside>
 
-## OpenDev의 6단계 실행 구조
+## 학습용 6단계 실행 구조
 
-OpenDev 논문은 에이전트의 각 반복(iteration)이 다음 6단계로 구성됨을 제안합니다:
+OpenDev 논문의 그림 4는 한 번의 반복을 사전 점검과 압축, 추론, 자기 검토, 행동 선택, 도구 실행, 후처리로 구분합니다. 아래는 이 구조를 응용한 학습용 예시입니다. 승인 대상과 종료 조건은 실습에 맞게 정했습니다.
 
 ```
 반복(iteration) N:
@@ -132,13 +138,16 @@ def pre_check(context: Context) -> Context:
 ```python
 APPROVAL_REQUIRED = {"delete_file", "deploy", "send_email"}
 
-def execute_tool(tool_name: str, params: dict) -> str:
+def execute_tool(mode: AgentMode, tool_name: str, params: dict) -> str:
+    tool = TOOL_REGISTRY.get(tool_name)
+    if not tool or mode not in tool["modes"]:
+        raise PermissionError("현재 모드에서 허용되지 않은 도구입니다")
     if tool_name in APPROVAL_REQUIRED:
         approved = request_human_approval(tool_name, params)
         if not approved:
             return f"사용자가 {tool_name} 실행을 거부했습니다"
 
-    return TOOL_REGISTRY[tool_name]["fn"](**params)
+    return tool["fn"](**params)
 ```
 
 **6단계: Termination Decision**
@@ -155,7 +164,7 @@ def should_terminate(state: AgentState) -> bool:
 
 ## Plan Mode의 실제 적용
 
-Claude Code, Cursor 등 실제 코딩 에이전트 도구들은 이미 이 패턴을 채택하고 있습니다.
+Claude Code에서는 `/plan`으로 계획 모드를 시작합니다. 위의 도구 허용 표는 실습용이며 실제 제품의 권한 규칙은 버전과 설정에 따라 확인해야 합니다.
 
 계획 모드의 명칭과 활성화 방법은 제품마다 다릅니다. 현재 제품 문서에서 모드별 도구·파일·네트워크 권한을 확인하고, UI의 “계획” 표시만으로 읽기 전용이라고 판단하지 않습니다. 읽기 도구도 민감 파일 접근이나 외부 조회 비용을 발생시킬 수 있습니다.
 

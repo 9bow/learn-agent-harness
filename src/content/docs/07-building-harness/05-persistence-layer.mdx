@@ -101,7 +101,7 @@ class JsonSessionStore {
 ```
 
 <Aside type="tip" title="원자적 쓰기의 중요성">
-임시 파일에 먼저 쓰고 `rename` 하는 패턴은 쓰기 도중 크래시가 발생해도 이전 파일이 손상되지 않도록 보장합니다. 대부분의 운영체제에서 `rename` 은 원자적 연산입니다.
+임시 파일에 먼저 쓰고 `rename` 하는 패턴은 쓰기 도중 크래시가 발생해도 이전 파일의 부분 쓰기 위험을 줄입니다. 전원 손실까지 견디려면 파일·디렉토리 fsync와 동시 저장 잠금이 필요합니다. 대부분의 운영체제에서 `rename` 은 원자적 연산입니다.
 </Aside>
 
 ## ConfigResolver: 4단계 우선순위 해석
@@ -193,6 +193,8 @@ interface OperationEntry {
 class OperationLog {
   constructor(
     private logPath: string,
+    private workspace: string, // 변경이 없는 전용 worktree에서 시작
+    private ownedPaths: ReadonlySet<string>, // 호스트에서 미리 검증한 파일 경로
     private gitEnabled: boolean,
     private approvalManager: ApprovalManager,
   ) {}
@@ -212,6 +214,16 @@ class OperationLog {
     return full;
   }
 
+  private checkPaths(paths: string[]) {
+    if (!paths.length || !paths.every(p => this.ownedPaths.has(p))) {
+      throw new Error('작업 소유 파일을 확인하세요');
+    }
+  }
+
+  private async git(...args: string[]) {
+    return execFileAsync('git', ['--literal-pathspecs', ...args], { cwd: this.workspace });
+  }
+
   async rollbackTo(operationId: string): Promise<void> {
     const entries = await this.loadAll();
     const target = entries.find(e => e.id === operationId);
@@ -220,21 +232,33 @@ class OperationLog {
       throw new Error(`롤백 가능한 git 커밋이 없습니다: ${operationId}`);
     }
 
+    this.checkPaths(target.paths);
+    const checkSnapshot = async () => {
+      const head = (await this.git('rev-parse', 'HEAD')).stdout.trim();
+      const changes = (await this.git('status', '--porcelain')).stdout;
+      if (head !== target.gitCommitHash || changes) throw new Error('변경 감지: 수동 검토 필요');
+    };
+    await checkSnapshot();
     const source = `${target.gitCommitHash}^`;
-    const { stdout: diff } = await execFileAsync('git', ['diff', source, '--', ...target.paths]);
+    const { stdout: diff } = await this.git('diff', 'HEAD', source, '--', ...target.paths);
     const approved = await this.approvalManager.request({
       toolName: 'restore_snapshot', input: { source, paths: target.paths, diff },
       description: '검토한 파일 변경을 스냅샷 이전 내용으로 복구합니다.',
     });
-    if (!approved) return;
-    await execFileAsync('git', ['restore', '--source', source, '--staged', '--worktree', '--', ...target.paths]);
+    if (approved !== true) return;
+    await checkSnapshot();
+    await this.git('restore', '--source', source, '--staged', '--worktree', '--', ...target.paths);
   }
 
   private async gitCommit(entry: Omit<OperationEntry, 'id' | 'timestamp'>): Promise<string> {
-    const message = `[agent] ${entry.type}: ${JSON.stringify(entry.details).slice(0, 80)}`;
-    await execFileAsync('git', ['add', '--', ...entry.paths]);
-    await execFileAsync('git', ['commit', '--only', '-m', message, '--', ...entry.paths]);
-    const { stdout } = await execFileAsync('git', ['rev-parse', 'HEAD']);
+    this.checkPaths(entry.paths);
+    if ((await this.git('diff', '--cached', '--name-only')).stdout) {
+      throw new Error('기존 스테이징 변경을 확인하세요');
+    }
+    const message = `[agent] ${entry.type}`;
+    await this.git('add', '--', ...entry.paths);
+    await this.git('commit', '--only', '-m', message, '--', ...entry.paths);
+    const { stdout } = await this.git('rev-parse', 'HEAD');
     return stdout.trim();
   }
 
@@ -257,7 +281,7 @@ class OperationLog {
 각 작업의 `paths`는 비어 있지 않은 허용 경로 목록으로 검증합니다. 이 예제는 직렬 실행·전용 worktree를 전제합니다. 다른 작업이 같은 파일을 수정했으면 자동 복구하지 않습니다. 승인한 diff 이후 파일이 바뀌었는지도 다시 확인해야 합니다. 네트워크 전송·DB 수정·명령 실행 효과는 Git으로 되돌릴 수 없습니다.
 
 <Aside type="caution" title="git 저장소 전제 조건">
-`OperationLog` 의 git 기능은 작업 디렉토리가 git 저장소일 때만 동작합니다. `gitEnabled` 플래그를 초기화 시점에 `git rev-parse --git-dir` 명령으로 확인하세요. git이 없는 환경에서는 파일 백업 방식으로 대체하는 것이 안전합니다.
+`OperationLog`는 학습용 골격입니다. 실제 자동 커밋은 기존 변경이 없는 전용 worktree에서, 검증된 경로만 스테이징하고 훅을 유지해야 합니다. 롤백은 최신 작업의 역방향 diff를 검토한 뒤 명시적으로 승인받아야 진행됩니다. 별도 작업의 커밋이나 미커밋 변경이 있으면 중단합니다. 로그는 worktree 밖에 보관합니다. git 기능은 작업 디렉토리가 git 저장소일 때만 동작합니다. `gitEnabled` 플래그를 초기화 시점에 `git rev-parse --git-dir` 명령으로 확인하세요. git이 없는 환경에서는 파일 백업 방식으로 대체하는 것이 안전합니다.
 </Aside>
 
 ## 세션 재개 패턴

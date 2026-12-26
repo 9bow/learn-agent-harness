@@ -22,3 +22,5 @@
 | Prompt Injection | 프롬프트 인젝션 | 신뢰할 수 없는 입력이 모델의 지시 우선순위를 바꾸려는 공격 | [NIST AI RMF GenAI Profile](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) |
 | pass@k | k회 중 한 번 이상 성공할 확률 | 여러 후보 중 하나를 검증해 채택할 수 있는 작업의 성공 가능성 | [Anthropic 평가 가이드](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) |
 | pass^k | k회 모두 성공할 확률 | 같은 조건에서 반복 실행했을 때 매번 성공하는지 평가하는 지표 | [Anthropic 평가 가이드](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) |
+| Fail-closed | 실패 시 차단 | 승인 처리기 누락·오류·시간 초과 때 실행을 허용하지 않는 기본 정책 | [Claude Code hooks](https://code.claude.com/docs/en/hooks) |
+| TOCTOU | 검사와 사용 사이의 경쟁 조건 | 경로 검사 후 실제 파일 접근 전 대상이 교체될 수 있는 문제 | [Node.js 파일 시스템](https://nodejs.org/api/fs.html) |

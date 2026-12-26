@@ -15,7 +15,7 @@ references:
   - title: "OpenAI Function Calling 가이드"
     url: https://platform.openai.com/docs/guides/function-calling
   - title: "Anthropic Tool Use 문서"
-    url: https://docs.anthropic.com/en/docs/build-with-claude/tool-use
+    url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
   - title: "Google Gemini Function Calling"
     url: https://ai.google.dev/gemini-api/docs/function-calling
 ---
@@ -27,6 +27,8 @@ import { Aside } from '@astrojs/starlight/components';
 에이전트 시스템을 설계할 때 특정 LLM 제공자에 종속(lock-in)되면, 더 나은 모델로 전환하거나 멀티 제공자 전략을 취할 때 비용이 큽니다. 세 주요 제공자의 Function Calling 방식을 이해하면 적절한 추상화 레이어를 설계할 수 있습니다.
 
 ## 도구 정의 형식 비교
+
+아래 코드는 각 제공자별 독립 예제입니다. `OPENAI_MODEL`과 `GEMINI_MODEL`에는 해당 계정에서 도구 호출이 가능한 모델 ID를 설정합니다. 실제 실행에서는 환경 변수가 비어 있으면 요청 전에 중단합니다.
 
 세 제공자 모두 JSON Schema를 기반으로 하지만, 래핑 구조가 다릅니다.
 
@@ -52,7 +54,7 @@ const tools: OpenAI.Tool[] = [
 ];
 
 const response = await openai.chat.completions.create({
-  model: 'gpt-4o',
+  model: process.env.OPENAI_MODEL!,
   messages: [{ role: 'user', content: '서울 날씨 알려줘' }],
   tools,
   tool_choice: 'auto', // 'none' | 'auto' | { type: 'function', function: { name } }
@@ -89,17 +91,19 @@ const response = await anthropic.messages.create({
 ### Google (Gemini)
 
 ```typescript
-const tools: GoogleGenerativeAI.Tool[] = [
+import { GoogleGenAI, Type } from '@google/genai';
+const genai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const tools = [
   {
     functionDeclarations: [  // OpenAI의 tools 배열 내 items → functionDeclarations
       {
         name: 'get_weather',
         description: '특정 도시의 현재 날씨를 조회합니다',
         parameters: {
-          type: 'OBJECT',  // 대문자 타입 문자열
+          type: Type.OBJECT,  // 대문자 타입 문자열
           properties: {
-            city: { type: 'STRING', description: '도시명' },
-            unit: { type: 'STRING', enum: ['celsius', 'fahrenheit'] },
+            city: { type: Type.STRING, description: '도시명' },
+            unit: { type: Type.STRING, enum: ['celsius', 'fahrenheit'] },
           },
           required: ['city'],
         },
@@ -108,10 +112,10 @@ const tools: GoogleGenerativeAI.Tool[] = [
   },
 ];
 
-const model = genai.getGenerativeModel({
-  model: 'gemini-2.0-flash',
-  tools,
-  toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
+const response = await genai.models.generateContent({
+  model: process.env.GEMINI_MODEL!,
+  contents: '서울 날씨 알려줘',
+  config: { tools },
 });
 ```
 
@@ -124,6 +128,7 @@ const model = genai.getGenerativeModel({
 ```typescript
 const message = response.choices[0].message;
 
+messages.push(message); // 도구 요청 자체를 먼저 기록
 if (message.tool_calls) {
   for (const toolCall of message.tool_calls) {
     const name = toolCall.function.name;
@@ -144,26 +149,23 @@ if (message.tool_calls) {
 
 ```typescript
 const content = response.content;
+messages.push({ role: 'assistant', content });
 
+const results = [];
 for (const block of content) {
   if (block.type === 'tool_use') {  // OpenAI의 tool_calls → tool_use 블록
     const name = block.name;
     const args = block.input;  // 이미 객체, 파싱 불필요
     const result = await executeToolCall(name, args);
 
-    // 도구 결과는 user role의 tool_result 블록으로
-    messages.push({
-      role: 'user',
-      content: [
-        {
-          type: 'tool_result',
-          tool_use_id: block.id,
-          content: JSON.stringify(result),
-        },
-      ],
+    results.push({
+      type: 'tool_result' as const,
+      tool_use_id: block.id,
+      content: JSON.stringify(result),
     });
   }
 }
+if (results.length) messages.push({ role: 'user', content: results });
 ```
 
 ### Google 응답 처리
@@ -171,21 +173,22 @@ for (const block of content) {
 ```typescript
 const candidates = response.candidates;
 const parts = candidates[0].content.parts;
+history.push(candidates[0].content); // thought signature를 포함한 응답 전체 보존
 
+const responses = [];
 for (const part of parts) {
   if (part.functionCall) {
     const name = part.functionCall.name;
     const args = part.functionCall.args; // 이미 객체
     const result = await executeToolCall(name, args);
 
-    // functionResponse로 결과 전달
-    history.push({
-      role: 'function',
-      parts: [{ functionResponse: { name, response: result } }],
-    });
+    responses.push({ functionResponse: { id: part.functionCall.id, name, response: result } });
   }
 }
+if (responses.length) history.push({ role: 'user', parts: responses });
 ```
+
+여러 도구를 요청받으면 원래 호출 순서와 식별자를 유지합니다. Anthropic은 모든 `tool_result`를 바로 다음 사용자 메시지에 모읍니다. Google은 서명이 포함된 모델 응답 전체를 이력에 남기고 다음 사용자 메시지에 결과를 모읍니다. 위 예제는 호출에 필요한 필드가 있고 결과가 객체인 경우입니다. 실행 전에는 인수와 권한을 검증합니다.
 
 ## OpenAI Responses API와의 구분
 

@@ -19,13 +19,12 @@ references:
     url: https://teamtopologies.com/
 ---
 
-import Quiz from '../../../components/learning/Quiz';
-
 import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../components/learning/Quiz';
 
 ## 새로운 역할: Harness Engineer
 
-에이전트 활용 사례에서 환경 설계·명세·평가를 묶어 하네스 엔지니어링이라고 부릅니다. 이는 모든 조직에 동일한 별도 직군이 존재한다는 뜻은 아닙니다. **Harness Engineer**는 AI 에이전트가 올바르게 동작할 수 있는 환경을 설계하고 운영하는 사람입니다.
+에이전트 활용 사례에서 환경 설계·명세·평가를 묶어 하네스 엔지니어링이라고 부릅니다. 여기서는 학습을 위해 역할에 이름을 붙였습니다. 조직마다 쓰는 표준 직함이나 채용시장 조사 결과를 의미하지 않습니다. **Harness Engineer**는 AI 에이전트가 올바르게 동작할 수 있는 환경을 설계하고 운영하는 사람입니다.
 
 이 역할은 기존 역할들과 어떻게 다를까요?
 
@@ -100,7 +99,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ```typescript
 // harness/observability.ts
-import { trace, metrics, logs } from '@opentelemetry/api'
+import { trace, metrics } from '@opentelemetry/api'
 
 const tracer = trace.getTracer('agent-harness')
 const meter = metrics.getMeter('agent-harness')
@@ -152,6 +151,8 @@ async function instrumentedAgentRun(
 
 ## 팀 구조 변화
 
+아래 두 도식은 역할 분담을 비교하는 예시입니다. 인원수는 가정이며 도입 효과나 권장 채용 규모를 나타내지 않습니다.
+
 ### 기존 팀 구조
 
 ```
@@ -178,8 +179,9 @@ AI 에이전트 (다수)
 CI/CD 파이프라인 (자동화)
 ```
 
-핵심 변화:
-- 엔지니어 **수**가 줄어드는 것이 아니라 **역할**이 바뀜
+이 예시에서 달라진 역할은 다음과 같습니다.
+
+- 구현과 검증을 담당하는 사람의 책임 범위 재조정
 - 코드 작성 비중 감소, 코드 리뷰·설계·명세 작성 비중 증가
 - 에이전트 환경을 전담하는 Harness Engineer 포지션 등장
 

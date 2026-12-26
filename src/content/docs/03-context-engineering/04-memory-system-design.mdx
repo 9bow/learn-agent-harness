@@ -11,7 +11,7 @@ estimated_minutes: 30
 references:
   - title: "Context engineering lessons from Manus"
     url: https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
-  - title: "OpenDev: Building AI Coding Agents for the Terminal"
+  - title: "OpenDev - Building Effective AI Coding Agents for the Terminal"
     url: https://arxiv.org/abs/2603.05344
   - title: "What is Context Engineering? - Philipp Schmid"
     url: https://www.philschmid.de/context-engineering
@@ -135,7 +135,7 @@ class DualMemorySystem {
 
 ## 파일 시스템을 확장 메모리로 활용
 
-Manus의 핵심 패턴 중 하나는 **파일 시스템을 확장 메모리**로 활용하는 것입니다. 컨텍스트에 직접 담기엔 너무 큰 정보는 파일에 쓰고, 컨텍스트에는 파일 경로만 유지합니다.
+Manus의 핵심 패턴 중 하나는 **파일 시스템을 확장 메모리**로 활용하는 것입니다. 저장 공간과 파일 접근 권한이 확장 범위를 제한합니다. 컨텍스트에 직접 담기엔 너무 큰 정보는 파일에 쓰고, 컨텍스트에는 파일 경로만 유지합니다.
 
 ### todo.md 패턴
 
@@ -163,7 +163,7 @@ Manus의 핵심 패턴 중 하나는 **파일 시스템을 확장 메모리**로
 이 파일은 에이전트가 매 스텝 시작 시 읽고 완료 항목을 업데이트합니다. 상세 내용은 별도 파일에 저장되므로 `todo.md` 자체는 항상 짧게 유지됩니다.
 
 <Aside type="tip" title="파일 시스템 메모리의 장점">
-  파일 시스템 메모리는 에이전트가 재시작되거나 컨텍스트가 초기화되어도 **상태가 유지**됩니다. 장기 태스크에서 중단 후 재개할 때 특히 유용합니다.
+  파일을 영속 저장소에 쓰고 같은 파일에 다시 접근할 수 있다면 에이전트를 재시작한 뒤에도 작업 상태를 읽을 수 있습니다. 임시 컨테이너 안에만 둔 파일은 환경을 폐기하면 사라질 수 있습니다.
 </Aside>
 
 ## 메모리의 출처와 유효 기간

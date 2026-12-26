@@ -15,6 +15,11 @@ references:
     url: https://www.anthropic.com/research/building-effective-agents
   - title: "Harness engineering - OpenAI"
     url: https://openai.com/index/harness-engineering/
+  - title: "Claude Code project instructions"
+    url: https://code.claude.com/docs/en/memory
+    accessed: "2026-12-26"
+  - title: "Cursor Rules"
+    url: https://cursor.com/docs/context/rules
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -23,9 +28,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 Slack 채널에 중요한 아키텍처 결정을 올려놓았습니까? Confluence에 코딩 컨벤션을 정리해 두었습니까? 연결된 검색·MCP 도구와 접근 권한이 없다면 에이전트는 그 내용을 읽을 수 없습니다.
 
-에이전트는 컨텍스트 윈도우에 주입된 정보만을 알고 있습니다. 아무리 중요한 규칙이라도 에이전트가 읽을 수 있는 파일에 없다면, 에이전트는 그 규칙을 모르는 채로 작업합니다.
+작업에 필요한 지침이 파일이나 연결된 도구를 통해 전달되지 않으면 에이전트는 그 지침을 작업 근거로 삼기 어렵습니다.
 
-이것이 **레포지토리가 단일 권위 소스**여야 하는 이유입니다.
+팀이 합의한 작업 규칙과 결정 이력은 저장소의 짧은 문서에서 찾을 수 있도록 구성합니다.
 
 ```
 ❌ 잘못된 패턴
@@ -55,15 +60,19 @@ Slack 채널에 중요한 아키텍처 결정을 올려놓았습니까? Confluen
 
 개인 전역 파일인 `~/.claude/CLAUDE.md`는 이 선택 조건에서 제외됩니다. 실습에서는 프로젝트 루트의 공통 지침에 테스트 명령을 한 번만 기록하고, 아래 예시처럼 가져오세요. 새 세션에서 `/memory`로 어떤 파일이 로드되었는지 확인한 뒤 실제 테스트 기록과 대조합니다.
 
+공통 테스트는 `AGENTS.md`에, Claude에만 필요한 지침은 `CLAUDE.md`에 둡니다. Cursor의 파일 범위별 규칙은 `.cursor/rules/*.mdc`를 사용하며, 예전 `.cursorrules` 형식과 구분합니다.
+
 ## Codex의 발견 범위와 제한
 
 Codex는 전역 지침 다음에 프로젝트 루트에서 현재 작업 디렉터리까지 지침을 결합합니다. 각 디렉터리에서는 `AGENTS.override.md`, `AGENTS.md`, 설정한 fallback 순서로 최대 한 파일을 선택합니다. 현재 디렉터리에 더 가까운 지침이 앞선 지침을 구체화합니다.
 
-결합되는 프로젝트 문서 크기는 `project_doc_max_bytes`의 제한을 받으며 기본값은 32 KiB입니다. 짧은 진입 문서에서 상세 절차·아키텍처 문서로 연결하고, 필요한 경우 디렉터리별 지침을 사용합니다. 파일을 저장했다는 사실만으로 모든 에이전트 제품이 같은 우선순위·로딩 방식으로 처리한다고 가정하지 않습니다.
+결합되는 프로젝트 문서 크기는 `project_doc_max_bytes`의 제한을 받으며 기본값은 32 KiB입니다. 짧은 진입 문서에서 상세 절차·아키텍처 문서로 연결하고, 필요한 경우 디렉터리별 지침을 사용합니다. 제품마다 파일을 읽는 순서와 범위가 다릅니다.
 
 `AGENTS.md`는 모델이 읽는 지침입니다. 실제 파일·네트워크 권한이나 브랜치 보호는 샌드박스·실행 정책·CI에서 강제합니다.
 
 ## AGENTS.md 권장 섹션
+
+OpenAI의 하네스 사례처럼 `AGENTS.md`를 짧은 목차로 활용합니다. 아래 항목 중 자주 쓰는 규칙과 검증 명령을 남기고 상세 절차는 `docs/`에 둡니다. 링크가 열리는지, 명령이 실행되는지, 권한 범위가 실제 구성과 맞는지를 CI에서 확인합니다.
 
 ### 1. 프로젝트 개요
 
@@ -74,7 +83,7 @@ Codex는 전역 지침 다음에 프로젝트 루트에서 현재 작업 디렉�
 이 레포지토리는 [서비스명] 의 [설명] 입니다.
 
 - **언어**: TypeScript 5.x (strict mode)
-- **런타임**: Node.js 20 LTS
+- **런타임**: Node.js 22
 - **패키지 매니저**: pnpm 9
 - **테스트 프레임워크**: Vitest
 

@@ -12,7 +12,7 @@ S/W Engineer를 위한 Agent Harness 종합 학습 사이트입니다. AI 에이
 
 - 10개 섹션
 - 48개 학습 챕터 + 홈 문서 1개
-- 각 섹션 마지막 장에서 풀 수 있는 퀴즈 10세트
+- 각 섹션 마지막 장에서 풀 수 있는 퀴즈 10세트(107문항)
 - Astro 7 + Starlight + React 기반
 
 ## 커리큘럼
@@ -22,7 +22,7 @@ S/W Engineer를 위한 Agent Harness 종합 학습 사이트입니다. AI 에이
 3. Context Engineering 심화: Write, Select, Compress, Isolate 전략과 메모리 설계
 4. Tool 시스템과 MCP: Tool Registry, Function Calling, MCP 2026-07-28·TypeScript SDK v2와 보안
 5. 안전성과 Guardrails: 권한, 샌드박스, 정책, Human-in-the-loop
-6. 주요 Agent SDK 비교: Claude, OpenAI Agents SDK, LangGraph, MAF 전환, CrewAI, Mastra, ADK, AgentCore, AI SDK 7
+6. 주요 Agent SDK 비교: Claude, OpenAI Agents SDK, LangGraph, Microsoft Agent Framework와 기존 AutoGen 및 Semantic Kernel에서의 전환, CrewAI, Mastra, ADK, AgentCore, AI SDK 7
 7. Harness 직접 구현하기: 아키텍처, Agent Core, Tool Registry, Context Manager, Persistence
 8. 평가와 벤치마크: SWE-bench의 한계, Terminal-Bench 2.1/3.0, 평가 하네스, tracing, A/B 테스트
 9. 프로덕션 운영과 모범 사례: 로드맵, AGENTS.md, CI/CD, 비용 최적화
@@ -60,3 +60,7 @@ pnpm build
 - 공통 학습 컴포넌트: `src/components/learning/`
 - 스타일: `src/styles/`
 - 사이트 설정: `astro.config.mjs`
+
+## 2026-10-05 콘텐츠 점검
+
+당시 목차와 48개 챕터, 102개 퀴즈 문항의 변경 및 유지 판단은 [콘텐츠 감사 기록](docs/content-audit-2026-10-05.md)에 남겼습니다. SDK와 프로토콜의 세대를 구분하고, 비용·성능 수치를 일반 보장으로 해석하지 않습니다. 직접 구현 장의 예제를 실제로 실행하려면 판정기, 저장소와 모델 어댑터를 연결해야 합니다.

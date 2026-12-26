@@ -31,6 +31,12 @@ references:
     url: https://huggingface.co/spaces/gaia-benchmark/leaderboard
   - title: "SWE-bench Leaderboard 2025"
     url: https://www.swebench.com/#test
+  - title: "SWE-bench Pro public V2"
+    url: https://github.com/scaleapi/SWE-bench_Pro-os
+    accessed: "2026-12-26"
+  - title: "GAIA: a benchmark for General AI Assistants"
+    url: https://arxiv.org/abs/2311.12983
+    accessed: "2026-12-26"
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -46,12 +52,12 @@ import { Aside } from '@astrojs/starlight/components';
 | 벤치마크 | 측정 영역 | 형식 | 샘플 수 | 업데이트 |
 |----------|-----------|------|---------|---------|
 | **SWE-bench Verified** | 실제 GitHub 이슈 해결 | 코드 수정 후 테스트 통과 | 500개 (인간 검증) | 정적 |
-| **SWE-bench Pro** | 장기 소프트웨어 수정, 오염 위험 완화 | 공개·held-out·상업용 세트 | 논문 v2 전체 1,865개 | 세트·리비전별 |
+| **SWE-bench Pro** | 장기 소프트웨어 수정, 오염 위험 완화 | 공개·held-out·상업용 세트 | 논문 전체 1,865개, 공개 V2 642개 | 세트·리비전별 |
 | **SWE-bench-Live** | 새로운 이슈로 오염 위험 완화 | 이슈 해결·환경 재현 | 릴리스별 확인 | 월간 |
 | **Terminal-Bench 3.0** | 터미널을 통한 다양한 실무 작업 | 에이전트·평가기 컨테이너 분리 | 첫 릴리스 74개·7개 도메인 | 지속 릴리스 |
 | **Terminal-Bench 2.1 / 2.0** | CLI 멀티스텝 워크플로 | 샌드박스 터미널 환경 | 89개, 2.1에서 28개 수정 | 버전별 |
-| **AgentBench** | 다차원 에이전트 능력 | 웹, DB, OS, 게임 등 | 1,000+ | 버전별 |
-| **GAIA** | 일반 AI 어시스턴트 | 멀티모달, 멀티스텝 | 450+ | 정적 |
+| **AgentBench** | 다차원 에이전트 능력 | 웹, DB, OS, 게임 등 | 환경별 분할 확인 | 버전별 |
+| **GAIA** | 일반 AI 어시스턴트 | 멀티모달, 멀티스텝 | 466개 | 정적 |
 
 ## SWE-bench 시리즈
 
@@ -60,6 +66,8 @@ SWE-bench는 실제 오픈소스 프로젝트의 GitHub 이슈를 에이전트�
 **SWE-bench Verified** (2024): 원래 SWE-bench에서 인간 검증자가 500개 샘플을 선별했습니다. 잘못 라벨링된 이슈, 해결 불가능한 이슈를 줄이려는 검증 절차입니다. 이후에도 평가기 결함이나 데이터 오염 위험이 완전히 사라지는 것은 아닙니다.
 
 **SWE-bench Pro** (2025): Scale AI 등이 만든 별도 벤치마크이며 원래 SWE-bench의 단순한 새 버전은 아닙니다. 두 가지 문제를 완화하도록 설계됐습니다. 첫째, **데이터 오염** — 훈련 데이터에 포함된 이슈는 모델이 해결 방법을 암기했을 수 있습니다. 둘째, **단순성** — 원래 SWE-bench 이슈 중 많은 수가 한두 줄 수정으로 해결됩니다. Pro는 더 복잡하고 다양한 이슈를 포함합니다.
+
+여기서 논문과 공개 평가 세트의 버전을 구분해야 합니다. [논문](https://arxiv.org/abs/2509.16941v2)의 1,865개는 저장소 41개에 걸친 전체 과제입니다. [공개 저장소](https://github.com/scaleapi/SWE-bench_Pro-os)의 V2는 저장소 11개에서 검증한 642개 과제로 구성됩니다. 기존 공개 v1의 731개와는 과제와 판정 절차가 다르므로 데이터셋 리비전과 실행 환경도 기록합니다.
 
 **SWE-bench-Live** (2025~): 매월 새로운 GitHub 이슈를 추가합니다. 2026년 2월에는 Windows 지원도 추가되었습니다. 새 이슈를 지속 수집해 데이터 오염 위험을 줄입니다. 수집일 이후 공개된 데이터가 훈련·평가 튜닝에 쓰이는 위험까지 제거하지는 않습니다.
 

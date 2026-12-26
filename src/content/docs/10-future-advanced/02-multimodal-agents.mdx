@@ -12,7 +12,7 @@ references:
   - title: "GPT-4V Technical Report - OpenAI"
     url: https://openai.com/research/gpt-4v-system-card
   - title: "Claude Vision API Documentation"
-    url: https://docs.anthropic.com/en/docs/build-with-claude/vision
+    url: https://platform.claude.com/docs/en/build-with-claude/vision
   - title: "AutoGen: Enabling Next-Gen LLM Applications"
     url: https://microsoft.github.io/autogen/
   - title: "Building effective agents - Anthropic"
@@ -32,7 +32,7 @@ import { Aside } from '@astrojs/starlight/components';
   "버튼이 정렬이 안 맞아요" → 에이전트가 코드만 보고 추측
 
 멀티모달 에이전트:
-  스크린샷 + "버튼이 정렬이 안 맞아요" → 에이전트가 실제 화면을 보고 정확히 수정
+  스크린샷 + "버튼이 정렬이 안 맞아요" → 에이전트가 실제 화면을 보고 수정을 시도하고 렌더링 결과를 검증
 ```
 
 ## 멀티모달 통합 아키텍처
@@ -143,7 +143,7 @@ async function analyzeUIBug(
 ```
 
 <Aside type="note" title="VLM 선택 기준">
-  UI 분석에는 세밀한 시각적 추론이 필요하므로 현재 계정에서 지원하는 이미지 입력 모델을 같은 UI 과제로 평가하세요. 과거 GPT-4V라는 명칭만으로 현재 API 모델을 선택하지 않습니다. 단순한 이미지 분류는 더 저렴한 모델로 충분합니다. 모달리티에도 모델 라우팅 전략을 적용할 수 있습니다.
+  UI 분석에는 세밀한 시각적 추론이 필요하므로 현재 계정에서 지원하는 이미지 입력 모델을 같은 UI 과제로 평가하세요. 과거 GPT-4V라는 명칭만으로 현재 API 모델을 선택하지 않습니다. 단순한 이미지 분류라면 비용이 낮은 모델로도 목표 정확도를 충족하는지 비교하세요. 모달리티에도 모델 라우팅 전략을 적용할 수 있습니다.
 </Aside>
 
 ## 인지 단계별 특화 모델 아키텍처
@@ -177,7 +177,8 @@ interface CognitivePipelineResult {
 }
 
 async function runCognitivePipeline(
-  input: MultimodalInput
+  input: MultimodalInput,
+  attempt = 0,
 ): Promise<CognitivePipelineResult> {
   // 1. 지각: 멀티모달 입력 파싱
   const perception = await perceptionModel.process(input)
@@ -198,11 +199,12 @@ async function runCognitivePipeline(
   const verification = await verificationModel.verify(execution)
 
   if (!verification.passed) {
+    if (attempt >= 2) throw new Error("멀티모달 재시도 한도 초과");
     // 검증 실패 시 실행 단계로 피드백
     return runCognitivePipeline({
       ...input,
       text: `이전 시도 실패: ${verification.errors.join(', ')}\n원본 작업: ${input.text}`
-    })
+    }, attempt + 1)
   }
 
   return { perception, comprehension, plan, execution, verification }
