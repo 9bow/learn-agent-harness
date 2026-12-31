@@ -5,13 +5,13 @@ sidebar:
   order: 1
 learning_objectives:
   - Write, Select, Compress, Isolate 네 가지 컨텍스트 전략을 구분하여 설명할 수 있다
-  - LangChain의 운영체제 비유를 통해 컨텍스트 윈도우의 역할을 이해한다
+  - LLM을 운영체제에 빗댄 비유를 통해 컨텍스트 윈도우의 역할을 이해한다
   - 각 전략이 실제 에이전트 시스템에서 어떻게 적용되는지 예시를 들 수 있다
   - 상황에 맞는 전략을 선택하는 판단 기준을 갖는다
 estimated_minutes: 35
 references:
-  - title: "LangChain - What is Context Engineering?"
-    url: https://blog.langchain.dev/context-engineering/
+  - title: "LangChain - Context Engineering for Agents"
+    url: https://www.langchain.com/blog/context-engineering-for-agents
   - title: "What is Context Engineering? - Philipp Schmid"
     url: https://www.philschmid.de/context-engineering
   - title: "Building effective agents - Anthropic"
@@ -24,7 +24,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 컨텍스트 윈도우는 에이전트의 RAM이다
 
-LangChain의 창업자 Harrison Chase는 에이전트 시스템을 운영체제에 비유했습니다. 이 비유에서 **컨텍스트 윈도우는 RAM**입니다. 아무리 강력한 CPU(모델)가 있어도 RAM 관리가 잘못되면 시스템은 느려지고, 충돌하고, 결국 실패합니다.
+Andrej Karpathy는 LLM을 새로운 종류의 운영체제에 비유했고, LangChain은 [이 비유를 인용해](https://www.langchain.com/blog/context-engineering-for-agents) 컨텍스트 엔지니어링을 설명합니다. 이 비유에서 **컨텍스트 윈도우는 RAM**입니다. 아무리 강력한 CPU(모델)가 있어도 RAM 관리가 잘못되면 시스템은 느려지고, 충돌하고, 결국 실패합니다.
 
 단순히 긴 프롬프트를 작성하는 것과 컨텍스트를 _엔지니어링_하는 것은 다릅니다. Context Engineering은 **에이전트가 매 스텝에서 올바른 정보를 정확한 형식으로 받도록 시스템을 설계하는 행위**입니다.
 

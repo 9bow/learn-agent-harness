@@ -13,6 +13,12 @@ references:
     url: https://www.philschmid.de/context-engineering
   - title: "Anthropic - Tool Use Best Practices"
     url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
+  - title: "Claude tool search tool"
+    url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
+    accessed: "2026-12-31"
+  - title: "OpenAI tool search"
+    url: https://developers.openai.com/api/docs/guides/tools-tool-search
+    accessed: "2026-12-31"
   - title: "Model Context Protocol 공식 문서"
     url: https://modelcontextprotocol.io/docs
 ---
@@ -144,6 +150,46 @@ class ProgressiveToolDisclosure {
 vs Eager Loading: 전 스텝에서 100개 전부 로드
 ```
 
+## 제공자 도구 검색: `defer_loading`
+
+직접 만든 검색기로 요청마다 `tools` 배열을 바꾸면 도구 정의가 prefix 앞쪽에 있어 캐시가 깨집니다. Claude API와 OpenAI Responses API는 전체 정의를 요청에 유지하면서 일부만 컨텍스트에 싣는 도구 검색을 제공합니다.
+
+```typescript
+const response = await anthropic.messages.create({
+  model: 'claude-sonnet-5-6',
+  max_tokens: 1024,
+  tools: [
+    { type: 'tool_search_tool_bm25_20251119', name: 'tool_search_tool_bm25' },
+    {
+      name: 'get_order_status',
+      description: '주문 번호로 배송 상태를 조회합니다',
+      input_schema: {
+        type: 'object',
+        properties: { order_id: { type: 'string' } },
+        required: ['order_id'],
+      },
+      defer_loading: true, // 검색으로 발견할 때까지 컨텍스트에 싣지 않음
+    },
+  ],
+  messages: [{ role: 'user', content: '주문 A-100은 어디까지 왔나요?' }],
+});
+```
+
+동작 순서는 다음과 같습니다.
+
+1. 모델은 도구 검색 도구와 `defer_loading`이 없는 도구만 먼저 봅니다.
+2. 필요한 기능을 검색하면 API가 일치하는 정의를 대화 뒤쪽에 덧붙입니다. 앞쪽 prefix는 바뀌지 않습니다.
+3. 모델이 발견한 도구를 호출하면 애플리케이션은 평소처럼 권한을 검사하고 실행합니다.
+
+| 항목 | [Claude](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool) | [OpenAI](https://developers.openai.com/api/docs/guides/tools-tool-search) |
+|------|--------|--------|
+| 검색 도구 | 정규식·BM25 방식 중 선택 | `{ type: 'tool_search' }` |
+| 지연 표시 | 도구별 `defer_loading: true` | 함수·MCP 서버의 `defer_loading: true` |
+| 처음에 보이는 정보 | 지연한 도구는 보이지 않음 | 네임스페이스나 함수의 이름과 설명 |
+| 지원 범위 | Claude 4.5 이상 | Responses API의 `gpt-5.4` 이상 |
+
+자주 쓰는 도구 3~5개는 지연하지 않고, 도구 이름과 설명에는 사용자가 쓸 만한 단어를 넣습니다. 검색에서 발견됐다는 사실은 실행 권한을 뜻하지 않습니다.
+
 ## 동적 네임스페이싱
 
 도구가 많을 때 카테고리 기반 네임스페이스로 구조화하면 검색 효율이 높아집니다.
@@ -195,10 +241,10 @@ Manus에서 사용하는 고급 기법입니다. KV-Cache를 보존하기 위해
 | 도구 수 20~100 | 키워드 점수 기반 Lazy Discovery |
 | 도구 수 > 100 | 네임스페이스 + 점진적 공개 조합 |
 | 자체 호스팅 모델 | 로짓 마스킹으로 KV-Cache 보존 |
-| API 기반 서비스 | 컨텍스트에서 도구 제거 방식 |
+| Claude·OpenAI API | 제공자 도구 검색(`defer_loading`)으로 prefix 캐시 유지 |
 
 ## 요약
 
-Lazy Discovery는 필요한 도구만 적시에 로드하여 컨텍스트 예산을 절약합니다. 키워드 점수 기반 검색으로 태스크와 관련된 상위 K개 도구를 선별하고, 점진적 공개로 태스크 단계마다 필요한 도구를 추가합니다. 자체 호스팅 환경에서는 로짓 마스킹으로 KV-Cache를 보존하면서 도구를 비활성화할 수 있습니다.
+Lazy Discovery는 필요한 도구만 적시에 로드하여 컨텍스트 예산을 절약합니다. 키워드 점수 기반 검색으로 태스크와 관련된 상위 K개 도구를 선별하고, 점진적 공개로 태스크 단계마다 필요한 도구를 추가합니다. API를 쓴다면 제공자의 도구 검색으로 캐시를 유지하면서 같은 효과를 얻을 수 있습니다. 자체 호스팅 환경에서는 로짓 마스킹으로 KV-Cache를 보존하면서 도구를 비활성화할 수 있습니다.
 
 <Quiz client:visible section="04-tool-system-mcp" />

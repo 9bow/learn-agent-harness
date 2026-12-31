@@ -94,10 +94,12 @@ Architectural Constraints는 에이전트가 **특정 행동을 할 수 없도�
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: <검토한-릴리스-태그>  # 필수 항목, 예: 저장소의 릴리스 태그
     hooks:
-      - id: ruff
+      - id: ruff-check
       - id: ruff-format
   - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: <검토한-릴리스-태그>
     hooks:
       - id: mypy
 ```
