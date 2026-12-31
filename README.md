@@ -11,20 +11,20 @@ S/W Engineer를 위한 Agent Harness 종합 학습 사이트입니다. AI 에이
 ## 구성
 
 - 10개 섹션
-- 48개 학습 챕터 + 홈 문서 1개
-- 각 섹션 마지막 장에서 풀 수 있는 퀴즈 10세트(107문항)
+- 49개 학습 챕터 + 홈 문서 1개
+- 각 섹션 마지막 장에서 풀 수 있는 퀴즈 10세트(110문항)
 - Astro 7 + Starlight + React 기반
 
 ## 커리큘럼
 
 1. Agent Harness 개론: 정의, 핵심 용어, 관련 개념과의 차이
 2. Agentic Loop와 실행 아키텍처: ReAct, Plan-and-Execute, Dual Mode, Multi-Agent, A2A와 Agent Skills
-3. Context Engineering 심화: Write, Select, Compress, Isolate 전략과 메모리 설계
+3. Context Engineering 심화: Write, Select, Compress, Isolate 전략과 서버 측 압축, 메모리 설계
 4. Tool 시스템과 MCP: Tool Registry, Function Calling, MCP 2026-07-28·TypeScript SDK v2와 보안
-5. 안전성과 Guardrails: 권한, 샌드박스, 정책, Human-in-the-loop
+5. 안전성과 Guardrails: 권한, 샌드박스, 정책, Human-in-the-loop, 프롬프트 인젝션 위협 모델
 6. 주요 Agent SDK 비교: Claude, OpenAI Agents SDK, LangGraph, Microsoft Agent Framework와 기존 AutoGen 및 Semantic Kernel에서의 전환, CrewAI, Mastra, ADK, AgentCore, AI SDK 7
 7. Harness 직접 구현하기: 아키텍처, Agent Core, Tool Registry, Context Manager, Persistence
-8. 평가와 벤치마크: SWE-bench의 한계, Terminal-Bench 2.1/3.0, 평가 하네스, tracing, A/B 테스트
+8. 평가와 벤치마크: SWE-bench의 한계, Terminal-Bench 2.1/3.0/4.1, 평가 하네스, tracing, A/B 테스트
 9. 프로덕션 운영과 모범 사례: 로드맵, AGENTS.md, CI/CD, 비용 최적화
 10. 미래 전망과 고급 주제: 장기 메모리, 멀티모달, 분산 에이전트, 커리어 변화
 

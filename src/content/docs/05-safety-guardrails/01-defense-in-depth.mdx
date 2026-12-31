@@ -10,7 +10,7 @@ learning_objectives:
 estimated_minutes: 25
 references:
   - title: "Claude's Constitution - Anthropic"
-    url: https://www.anthropic.com/research/claudes-constitution
+    url: https://www.anthropic.com/news/claudes-constitution
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
   - title: "Harness engineering - OpenAI"
@@ -69,7 +69,7 @@ import { Aside } from '@astrojs/starlight/components';
  dd if=/dev/zero, >/dev/sda"
 ```
 
-그러나 구체적인 지시도 LLM이 창의적으로 우회하거나, 프롬프트 인젝션 공격에 노출될 수 있습니다. 이 레이어는 반드시 아래 레이어들과 함께 사용해야 합니다.
+그러나 구체적인 지시도 LLM이 창의적으로 우회하거나, 프롬프트 인젝션 공격에 노출될 수 있습니다. 이 레이어는 반드시 아래 레이어들과 함께 사용해야 합니다. 공격이 성공했을 때의 피해를 제한하는 방법은 [프롬프트 인젝션과 에이전트 위협 모델](/learn-agent-harness/05-safety-guardrails/05-prompt-injection/)에서 다룹니다.
 
 ### Layer 2 — Schema-level Restrictions
 
