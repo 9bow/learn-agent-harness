@@ -29,10 +29,10 @@ import Quiz from '../../../components/learning/Quiz';
 
 | 역할 | 용도 | 모델 예시 | 평가할 특성 |
 |------|------|-----------|------|
-| **normal** | 일반 작업, 코드 생성 | claude-sonnet-5-5 | 속도와 품질의 균형 |
-| **thinking** | 복잡한 추론, 계획 수립 | claude-opus-5-5 (adaptive thinking) | 깊은 사고, 높은 비용 |
-| **self-critique** | 자체 출력 검토 | claude-sonnet-5-5 | 별도 컨텍스트에서 실행 |
-| **vision** | 이미지·스크린샷 분석 | claude-sonnet-5-5 | 멀티모달 입력 처리 |
+| **normal** | 일반 작업, 코드 생성 | claude-sonnet-5-6 | 속도와 품질의 균형 |
+| **thinking** | 복잡한 추론, 계획 수립 | claude-opus-5-6 (adaptive thinking) | 깊은 사고, 높은 비용 |
+| **self-critique** | 자체 출력 검토 | claude-sonnet-5-6 | 별도 컨텍스트에서 실행 |
+| **vision** | 이미지·스크린샷 분석 | claude-sonnet-5-6 | 멀티모달 입력 처리 |
 | **fallback** | 오류 복구, 재시도 | claude-haiku-5-5 | 빠른 응답, 낮은 비용 |
 
 ```typescript
@@ -73,7 +73,7 @@ class MultiModelClient {
 }
 ```
 
-모델 ID는 2026-10-23 Claude API 문서의 예시이며 모든 역할에 최적인 조합을 보장하지 않습니다. 새 모델의 thinking·입력 모달리티·출력 스키마 계약과 fallback의 기능 호환성을 같은 평가 과제로 검사합니다.
+모델 ID는 2026-12-31 Claude API 문서의 예시이며 모든 역할에 최적인 조합을 보장하지 않습니다. 새 모델의 thinking·입력 모달리티·출력 스키마 계약과 fallback의 기능 호환성을 같은 평가 과제로 검사합니다.
 
 ## 근사적 출력 처리 (Approximate Output Handling)
 

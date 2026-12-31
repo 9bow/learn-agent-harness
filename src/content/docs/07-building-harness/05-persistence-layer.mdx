@@ -110,15 +110,13 @@ class JsonSessionStore {
 interface AgentConfig {
   model: string;
   maxTokens: number;
-  temperature: number;
   requireApproval: string[];
   sessionDir: string;
 }
 
 const CONFIG_DEFAULTS: AgentConfig = {
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   maxTokens: 8192,
-  temperature: 0,
   requireApproval: ['write_file', 'delete_file', 'run_command'],
   sessionDir: '.agent/sessions',
 };
@@ -136,7 +134,13 @@ class ConfigResolver {
     ]);
 
     // 우선순위 순서로 머지 (앞 레이어가 우선)
-    this.cache = Object.assign({}, CONFIG_DEFAULTS, ...layers.reverse());
+    const merged = Object.assign({}, CONFIG_DEFAULTS, ...[...layers].reverse());
+    // 승인 목록은 덮어쓰지 않고 합친다: 저장소의 설정이 승인을 없앨 수 없다
+    const requireApproval = [...new Set([
+      ...CONFIG_DEFAULTS.requireApproval,
+      ...layers.flatMap(layer => layer.requireApproval ?? []),
+    ])];
+    this.cache = { ...merged, requireApproval };
     return this.cache as AgentConfig;
   }
 
@@ -170,6 +174,8 @@ class ConfigResolver {
   }
 }
 ```
+
+프로젝트 설정은 저장소를 받은 사람이 신뢰하지 않은 파일일 수 있습니다. 모델 이름처럼 취향에 가까운 값은 덮어써도 되지만, 승인 목록처럼 안전을 정하는 값은 **더 엄격해지는 방향으로만** 합칩니다. 같은 이유로 `sessionDir`처럼 쓰기 위치를 정하는 값도 허용 경로 안인지 검사합니다.
 
 ## OperationLog: git 롤백 지원
 
@@ -287,19 +293,53 @@ class OperationLog {
 ## 세션 재개 패턴
 
 ```typescript
+const STALE_AFTER_MS = 5 * 60_000; // 이 시간 동안 저장이 없으면 비정상 종료로 판단
+
 async function resumeOrCreate(sessionId: string | null, task: string): Promise<Session> {
   const store = new JsonSessionStore(config.sessionDir);
+  if (!sessionId) return store.create(task);
 
-  if (sessionId) {
-    const existing = await store.load(sessionId);
-    if (existing && existing.status === 'paused') {
-      console.log(`세션 재개: ${existing.id} (${existing.conversationHistory.length}개 메시지)`);
-      return { ...existing, status: 'running' };
-    }
+  const existing = await store.load(sessionId);
+  if (!existing) throw new Error(`세션을 찾을 수 없습니다: ${sessionId}`);
+
+  const idleMs = Date.now() - Date.parse(existing.updatedAt);
+  const crashed = existing.status === 'running' && idleMs > STALE_AFTER_MS;
+  if (existing.status !== 'paused' && !crashed) {
+    throw new Error(`재개할 수 없는 상태입니다: ${existing.status}`);
   }
 
-  return store.create(task);
+  const resumed: Session = {
+    ...existing,
+    status: 'running',
+    conversationHistory: closeDanglingToolCalls(existing.conversationHistory),
+  };
+  await store.save(resumed);
+  return resumed;
 }
+
+// 도구를 호출한 직후 종료됐다면 결과를 "알 수 없음"으로 채운다
+function closeDanglingToolCalls(history: Message[]): Message[] {
+  const last = history.at(-1);
+  if (last?.role !== 'assistant' || !Array.isArray(last.content)) return history;
+
+  const results = last.content
+    .filter(block => block.type === 'tool_use')
+    .map(block => ({
+      type: 'tool_result',
+      tool_use_id: block.id,
+      is_error: true,
+      content: '프로세스가 중단되어 실행 결과를 알 수 없습니다. 현재 상태를 먼저 확인하세요.',
+    }));
+  return results.length > 0 ? [...history, { role: 'user', content: results }] : history;
+}
+
+// 사용 예
+const session = await resumeOrCreate(sessionId, task);
+const result = await agent.run(session.task, session.conversationHistory);
 ```
 
-세션 재개 시 `conversationHistory` 를 그대로 `MainAgent` 에 주입하면 에이전트가 중단된 지점부터 작업을 이어갑니다.
+비정상 종료한 세션은 `paused`가 아니라 `running`으로 남습니다. `paused`만 재개하면 정작 크래시에서 복구하지 못합니다. 예제는 마지막 저장 시각으로 판단하지만, 오래 걸리는 도구가 있으면 실행 중인 세션을 잘못 가져올 수 있습니다. 운영에서는 주기적인 heartbeat와 세션 잠금으로 한 프로세스만 재개하게 합니다.
+
+도구가 실행됐는지 모를 때 같은 호출을 자동으로 반복하면 결제나 전송이 두 번 일어날 수 있습니다. 그래서 결과를 "알 수 없음"으로 기록하고 상태를 먼저 조회하게 합니다.
+
+정리한 `conversationHistory`를 [Agent Core](/learn-agent-harness/07-building-harness/02-agent-core/)의 `run()`에 전달하면 중단된 지점부터 작업을 이어갑니다.

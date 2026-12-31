@@ -146,6 +146,11 @@ interface CompactionConfig {
   keepLastN: number;          // 최근 N개 메시지는 항상 보존
 }
 
+// 이 실습에서는 도구 결과만 배열 content를 가진 user 메시지다
+function isToolResultMessage(message?: Message): boolean {
+  return message?.role === 'user' && Array.isArray(message.content);
+}
+
 class ContextCompactor {
   constructor(
     private llmClient: LLMClient,
@@ -158,9 +163,11 @@ class ContextCompactor {
   }
 
   async compact(history: Message[]): Promise<Message[]> {
-    const keepCount = this.config.keepLastN;
-    const toSummarize = history.slice(0, -keepCount);
-    const toKeep = history.slice(-keepCount);
+    let boundary = Math.max(0, history.length - this.config.keepLastN);
+    // 도구 결과로 시작하면 짝이 되는 도구 호출까지 함께 보존
+    while (boundary > 0 && isToolResultMessage(history[boundary])) boundary--;
+    const toSummarize = history.slice(0, boundary);
+    const toKeep = history.slice(boundary);
 
     if (toSummarize.length === 0) return history;
 
@@ -174,7 +181,9 @@ class ContextCompactor {
 
   private async summarize(messages: Message[]): Promise<string> {
     const prompt = `다음 대화를 핵심 결정사항과 완료된 작업 중심으로 간결하게 요약하세요:\n\n${
-      messages.map(m => `${m.role}: ${m.content}`).join('\n')
+      messages.map(m => `${m.role}: ${
+        typeof m.content === 'string' ? m.content : JSON.stringify(m.content)
+      }`).join('\n')
     }`;
 
     const response = await this.llmClient.complete({
@@ -186,6 +195,12 @@ class ContextCompactor {
   }
 }
 ```
+
+최근 N개를 기계적으로 자르면 `tool_use`는 요약되고 `tool_result`만 남을 수 있습니다. 많은 API는 짝이 없는 도구 결과를 오류로 처리하므로 경계를 앞으로 옮겨 쌍을 보존합니다.
+
+<Aside type="caution" title="thinking 블록을 보존하는 모델">
+Claude Opus 5.6과 Sonnet 5.6에서는 앞부분을 요약으로 바꾸고 최근 턴의 thinking 블록을 그대로 보내면 요청이 거부됩니다. 남기는 턴에서 thinking 블록을 제거하거나 서버 압축을 사용합니다. 시스템 프롬프트나 도구 목록을 턴마다 바꾸는 경우도 같은 제약을 받습니다. 조건은 [적응형 컨텍스트 관리](/learn-agent-harness/03-context-engineering/03-adaptive-context-management/)에서 다룹니다.
+</Aside>
 
 ## 이벤트 기반 리마인더
 

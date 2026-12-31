@@ -12,9 +12,9 @@ references:
   - title: "OpenTelemetry GenAI conventions"
     url: https://github.com/open-telemetry/semantic-conventions-genai
   - title: "LangSmith Documentation"
-    url: https://docs.smith.langchain.com/
+    url: https://docs.langchain.com/langsmith/observability
   - title: "Braintrust AI Observability"
-    url: https://www.braintrustdata.com/docs
+    url: https://www.braintrust.dev/docs
   - title: "OpenTelemetry for AI Applications"
     url: https://opentelemetry.io/docs/
 ---
@@ -39,16 +39,16 @@ import { Aside } from '@astrojs/starlight/components';
 type TraceEvent =
   | { type: 'agent_start'; taskId: string; task: string; timestamp: string }
   | { type: 'agent_end'; taskId: string; success: boolean; turns: number; totalTokens: number; costUsd: number }
-  | { type: 'llm_request'; turn: number; messageCount: number; systemLength: number; toolCount: number }
-  | { type: 'llm_response'; turn: number; stopReason: string; outputTokens: number; latencyMs: number }
-  | { type: 'tool_call'; turn: number; toolName: string; input: unknown }
-  | { type: 'tool_result'; turn: number; toolName: string; success: boolean; outputLength: number; latencyMs: number }
-  | { type: 'context_compaction'; turn: number; beforeTokens: number; afterTokens: number }
-  | { type: 'approval_requested'; toolName: string; approved: boolean }
-  | { type: 'error'; turn: number; errorType: string; message: string; retried: boolean };
+  | { type: 'llm_request'; taskId: string; turn: number; messageCount: number; systemLength: number; toolCount: number }
+  | { type: 'llm_response'; taskId: string; turn: number; stopReason: string; outputTokens: number; latencyMs: number }
+  | { type: 'tool_call'; taskId: string; turn: number; toolName: string; input: unknown }
+  | { type: 'tool_result'; taskId: string; turn: number; toolName: string; success: boolean; outputLength: number; latencyMs: number }
+  | { type: 'context_compaction'; taskId: string; turn: number; beforeTokens: number; afterTokens: number }
+  | { type: 'approval_requested'; taskId: string; toolName: string; approved: boolean }
+  | { type: 'error'; taskId: string; turn: number; errorType: string; message: string; retried: boolean };
 ```
 
-각 이벤트 타입은 명확한 목적을 가집니다.
+모든 이벤트에 `taskId`를 넣어야 동시에 실행한 작업의 도구 호출을 올바른 부모에 연결할 수 있습니다. 각 이벤트 타입은 명확한 목적을 가집니다.
 
 | 이벤트 | 분석 목적 |
 |--------|-----------|
@@ -146,8 +146,8 @@ class LangSmithTracer implements Tracer {
         break;
       }
       case 'tool_call': {
-        // 툴 호출을 자식 run으로 기록
-        const parent = this.runs.get(/* taskId */ '');
+        // 같은 taskId의 작업 아래에 툴 호출을 자식 run으로 기록
+        const parent = this.runs.get(event.taskId);
         if (parent) {
           const toolRun = parent.createChild({
             name: event.toolName,
@@ -261,10 +261,15 @@ class InstrumentedMainAgent extends MainAgent {
     } catch (error) {
       this.tracer.trace({
         type: 'error',
+        taskId,
         turn: 0,
         errorType: error instanceof Error ? error.constructor.name : 'Unknown',
         message: String(error),
         retried: false,
+      });
+      // 실패한 작업의 trace도 닫아야 외부 도구에서 실행 중으로 남지 않는다
+      this.tracer.trace({
+        type: 'agent_end', taskId, success: false, turns: 0, totalTokens: 0, costUsd: 0,
       });
       throw error;
     } finally {
