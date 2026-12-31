@@ -150,7 +150,7 @@ async function bootstrap(config: AppConfig) {
 
 | 계층 | 고려 기준 | 추천 방향 |
 |------|-----------|-----------|
-| **Entry & UI** | 렌더링 성능, 플랫폼 지원 범위 | TUI는 ink/blessed, Web은 React/Vue |
+| **Entry & UI** | 렌더링 성능, 플랫폼 지원 범위 | TUI는 Ink, Web은 React/Vue |
 | **Agent Core** | 타입 안전성, 비동기 처리 | TypeScript + async/await 패턴 |
 | **Tool & Context** | 확장성, 플러그인 지원 | 인터페이스 기반 등록 패턴 |
 | **Persistence** | 내구성, 조회 성능 | SQLite(로컬), PostgreSQL(팀) |

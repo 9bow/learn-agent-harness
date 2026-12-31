@@ -97,7 +97,7 @@ import Quiz from '../../../components/learning/Quiz';
 
 ```typescript
 // harness/observability.ts
-import { trace, metrics } from '@opentelemetry/api'
+import { SpanStatusCode, trace, metrics } from '@opentelemetry/api'
 
 const tracer = trace.getTracer('agent-harness')
 const meter = metrics.getMeter('agent-harness')
@@ -115,23 +115,24 @@ async function instrumentedAgentRun(
   task: string,
   agentFn: () => Promise<string>
 ): Promise<string> {
-  const span = tracer.startSpan('agent.run', { attributes: { 'task.length': task.length } })
-
-  const start = Date.now()
-  try {
-    const result = await agentFn()
-    agentSuccessCounter.add(1, { status: 'success' })
-    span.setStatus({ code: 1 }) // OK
-    return result
-  } catch (error) {
-    agentSuccessCounter.add(1, { status: 'failure' })
-    span.recordException(error as Error)
-    span.setStatus({ code: 2, message: String(error) }) // ERROR
-    throw error
-  } finally {
-    agentDurationHistogram.record(Date.now() - start)
-    span.end()
-  }
+  // 활성 span으로 실행해야 agentFn 안에서 만든 span이 하위에 연결됨
+  return tracer.startActiveSpan('agent.run', { attributes: { 'task.length': task.length } }, async (span) => {
+    const start = Date.now()
+    try {
+      const result = await agentFn()
+      agentSuccessCounter.add(1, { status: 'success' })
+      span.setStatus({ code: SpanStatusCode.OK })
+      return result
+    } catch (error) {
+      agentSuccessCounter.add(1, { status: 'failure' })
+      span.recordException(error as Error)
+      span.setStatus({ code: SpanStatusCode.ERROR, message: String(error) })
+      throw error
+    } finally {
+      agentDurationHistogram.record(Date.now() - start)
+      span.end()
+    }
+  })
 }
 ```
 

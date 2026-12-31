@@ -33,7 +33,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 우선순위 기반 프롬프트 조합
 
-OpenDev 논문 부록 K의 분류를 참고해 이 예제에서는 프롬프트 섹션에 **우선순위 번호(10~95)**를 부여하여 조합 순서와 컨텍스트 압박 시 생략 순서를 결정합니다.
+OpenDev 논문 부록 K의 분류를 참고해 이 예제에서는 프롬프트 섹션에 **우선순위 번호**(10~95)를 부여하여 조합 순서와 컨텍스트 압박 시 생략 순서를 결정합니다.
 
 ```typescript
 interface PromptSection {
@@ -42,6 +42,8 @@ interface PromptSection {
   cacheable: boolean; // KV-Cache 대상 여부
   provider?: 'openai' | 'anthropic' | 'google'; // 특정 제공자 전용
 }
+
+const REQUIRED_PRIORITY = 30; // 이 값 이하는 생략할 수 없는 섹션
 
 function assemblePrompt(
   sections: PromptSection[],
@@ -56,7 +58,10 @@ function assemblePrompt(
   for (const section of sorted) {
     const sectionTokens = estimateTokens(section.content);
     if (tokenCount + sectionTokens > maxTokens) {
-      // 우선순위 높은(숫자 큰) 섹션부터 생략
+      if (section.priority <= REQUIRED_PRIORITY) {
+        throw new Error(`필수 섹션(${section.priority})이 토큰 한도를 넘습니다`);
+      }
+      // 중요한 섹션부터 채웠으므로, 남은 공간에 들어가지 않는 선택 섹션은 생략
       continue;
     }
     result += section.content + '\n\n';
@@ -81,7 +86,7 @@ function assemblePrompt(
 
 ## KV-Cache의 원리
 
-**KV-Cache(Key-Value Cache)**는 트랜스포머 어텐션 메커니즘에서 이미 계산한 키-값 쌍을 재사용하는 기술입니다. 같은 프롬프트 prefix가 반복될 때 재계산을 건너뜁니다.
+**KV-Cache**(Key-Value Cache)는 트랜스포머 어텐션 메커니즘에서 이미 계산한 키-값 쌍을 재사용하는 기술입니다. 같은 프롬프트 prefix가 반복될 때 재계산을 건너뜁니다.
 
 아래 금액은 캐시 읽기 단가가 일반 입력의 10%라고 가정한 계산 예시입니다. 실제 비율은 모델마다 다릅니다. 2026-12-31 기준 [Claude 요금표](https://platform.claude.com/docs/en/about-claude/pricing)의 캐시 읽기 배수는 Sonnet 5.6·Opus 5.6이 0.05배, Haiku 5.5가 0.1배입니다. 실제 요청 비용을 비교할 때는 모델별 캐시 쓰기 단가와 출력 비용도 포함합니다.
 
@@ -135,14 +140,15 @@ class AppendOnlyContext {
 
   // 압축이 필요할 때: 오래된 메시지를 요약으로 대체
   compactOldMessages(keepRecent: number): void {
-    if (this.messages.length <= keepRecent) return;
+    if (keepRecent < 1 || this.messages.length <= keepRecent) return;
 
     const toSummarize = this.messages.slice(0, -keepRecent);
     const summary = summarize(toSummarize);
 
     // 앞부분을 요약으로 바꾸면 이후 prefix 캐시는 다시 구성됨
     this.messages = [
-      { role: 'system', content: `[이전 대화 요약]: ${summary}` },
+      // 대화 중간의 system 역할은 제공자·모델마다 지원이 다르므로 user 메시지로 전달
+      { role: 'user', content: `[이전 대화 요약]: ${summary}` },
       ...this.messages.slice(-keepRecent),
     ];
   }
@@ -176,7 +182,7 @@ const response = await anthropic.messages.create({
 
 ## 도구 마스킹을 통한 캐시 보존
 
-도구 목록이 바뀌면 시스템 프롬프트 캐시가 깨집니다. Manus가 사용하는 해결책은 **도구 제거 대신 로짓 마스킹(logit masking)**입니다.
+도구 목록이 바뀌면 시스템 프롬프트 캐시가 깨집니다. Manus가 사용하는 해결책은 도구를 제거하는 대신 **로짓 마스킹**(logit masking)을 쓰는 것입니다.
 
 모든 도구를 프롬프트에 유지하되, 디코딩 단계에서 특정 도구 호출에 해당하는 토큰의 로짓을 `-∞`으로 설정하여 선택 불가능하게 만듭니다. 이렇게 하면 시스템 프롬프트는 변경 없이 유지됩니다. 이는 추론 엔진 수준의 접근이 필요한 기법이며, 일반 API에서 임의 로짓 마스킹을 제공한다고 가정하지 않습니다. API가 제공하는 도구 선택·허용 기능을 쓰더라도 실제 실행 권한은 서버에서 검사합니다.
 

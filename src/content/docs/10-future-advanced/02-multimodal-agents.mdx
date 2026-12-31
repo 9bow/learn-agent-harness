@@ -9,12 +9,10 @@ learning_objectives:
   - VLM을 활용한 스크린샷 분석 에이전트의 구현 패턴을 이해할 수 있다
 estimated_minutes: 25
 references:
-  - title: "GPT-4V Technical Report - OpenAI"
-    url: https://openai.com/research/gpt-4v-system-card
+  - title: "GPT-4V(ision) system card - OpenAI"
+    url: https://openai.com/index/gpt-4v-system-card/
   - title: "Claude Vision API Documentation"
     url: https://platform.claude.com/docs/en/build-with-claude/vision
-  - title: "AutoGen: Enabling Next-Gen LLM Applications"
-    url: https://microsoft.github.io/autogen/
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
 ---
@@ -164,7 +162,7 @@ async function analyzeUIBug(
 | **이해 (Comprehension)** | 의도 파악, 컨텍스트 분석 | Sonnet (균형) |
 | **계획 (Planning)** | 작업 분해, 전략 수립 | Opus (깊은 추론) |
 | **실행 (Execution)** | 실제 코드 작성, 도구 호출 | Sonnet (속도+품질) |
-| **검증 (Verification)** | 출력 검증, 테스트 실행 | Haiku (빠름) |
+| **검증 (Verification)** | 테스트 결과 해석, 출력 검토 | 테스트 러너 실행 + Haiku (빠름) |
 
 ### 파이프라인 구현
 
@@ -225,9 +223,9 @@ async function runCognitivePipeline(
   고해상도 지원 모델: ⌈1920/28⌉ × ⌈1080/28⌉ = 69 × 39 = 2,691 tokens
   표준 해상도 모델:   1456×819로 축소되어 1,560 tokens
 
-→ 이미지 압축 전처리 필수
+→ 토큰 수는 픽셀 크기로 결정됨 (JPEG 압축은 전송량만 줄임)
 → 불필요한 UI 영역 크롭
-→ 낮은 해상도로 다운샘플링 (대부분의 UI 분석에 충분)
+→ 작은 글자를 읽을 수 있는 범위에서 해상도 축소
 ```
 
 ### 이미지 전처리 파이프라인
@@ -250,6 +248,8 @@ async function preprocessForAgent(
   return processed.toString('base64')
 }
 ```
+
+이 함수는 JPEG를 반환하므로 API 요청의 `media_type`도 `image/jpeg`로 지정합니다. 앞의 분석 예제처럼 `image/png`로 보내면 실제 형식과 맞지 않습니다.
 
 <Aside type="tip" title="멀티모달 시작 전략">
   멀티모달 에이전트를 처음 도입할 때는 **Vision 단일 모달리티**부터 시작하세요. UI 스크린샷 분석은 즉각적인 가치를 제공하면서도 상대적으로 구현이 단순합니다. Audio는 추가적인 복잡성(지연, STT 오류)이 있어 나중에 추가하는 것이 좋습니다.

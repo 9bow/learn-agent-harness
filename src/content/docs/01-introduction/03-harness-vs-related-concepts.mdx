@@ -97,7 +97,7 @@ Context Engineering이 다루는 것:
 - 오래된 정보를 어떻게 압축할 것인가
 - 다양한 메모리 유형(단기/장기/에피소딕)을 어떻게 관리할 것인가
 
-**구체적인 도구와 기법**: LangChain의 `ConversationSummaryMemory`, OpenAI의 함수 호출 스키마 압축, Pinecone/Weaviate 기반 벡터 검색, sliding window 방식의 대화 히스토리 관리가 여기에 해당합니다.
+**구체적인 도구와 기법**: 대화를 요약하는 LangChain의 [`SummarizationMiddleware`](https://docs.langchain.com/oss/python/langchain/middleware/built-in#summarization), 필요한 도구 정의만 불러오는 [도구 검색](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool), Pinecone/Weaviate 기반 벡터 검색, sliding window 방식의 대화 히스토리 관리가 여기에 해당합니다.
 
 Harness Engineering이 **추가로** 다루는 것:
 - 에이전트 행동에 대한 구조적 제약
@@ -120,7 +120,7 @@ Agent Engineering과 Harness Engineering은 **상호 보완적**입니다. 혼�
 
 ## Platform Engineering과의 관계
 
-Platform Engineering은 DevOps의 진화로, 개발팀 전체가 효율적으로 일할 수 있는 **내부 개발자 플랫폼(IDP)**을 만드는 것입니다. Backstage, Crossplane, ArgoCD 같은 도구로 셀프서비스 인프라를 제공합니다.
+Platform Engineering은 DevOps의 진화로, 개발팀 전체가 효율적으로 일할 수 있는 **내부 개발자 플랫폼**(IDP)을 만드는 것입니다. Backstage, Crossplane, ArgoCD 같은 도구로 셀프서비스 인프라를 제공합니다.
 
 Harness Engineering은 이 아이디어를 **AI 에이전트 영역에 적용**한 것입니다.
 

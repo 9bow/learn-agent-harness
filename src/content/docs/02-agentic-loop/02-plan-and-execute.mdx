@@ -11,9 +11,9 @@ estimated_minutes: 25
 references:
   - title: "Plan-and-Solve Prompting (Wang et al. 2023)"
     url: https://arxiv.org/abs/2305.04091
-  - title: "LangGraph Plan-and-Execute Agent"
-    url: https://langchain-ai.github.io/langgraph/tutorials/plan-and-execute/plan-and-execute/
-  - title: "Task Decomposition for AI Agents"
+  - title: "Plan-and-Execute Agents - LangChain"
+    url: https://www.langchain.com/blog/planning-agents
+  - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
 ---
 
@@ -80,13 +80,13 @@ class PlanAndExecuteAgent:
         replans = 0
         while plan:
             step = plan.pop(0)
-            if self._execute_step(step):
+            if self._execute_step(step, completed):
                 completed.append(step)
                 continue
             if replans >= 3:
                 raise RuntimeError("재계획 한도 초과")
             # 교체한 계획을 다음 반복부터 사용한다
-            plan = self._replan(goal, step, plan)
+            plan = self._replan(goal, completed, step, plan)
             if not plan:
                 raise RuntimeError("실패한 단계를 대체할 계획이 없습니다")
             replans += 1
@@ -103,11 +103,13 @@ class PlanAndExecuteAgent:
         raw_plan = self.llm.complete(prompt, tools=READ_ONLY_TOOLS)
         return self._parse_steps(raw_plan)
 
-    def _execute_step(self, step: Step) -> bool:
+    def _execute_step(self, step: Step, completed: list[Step]) -> bool:
         step.status = "in_progress"
+        # 앞 단계의 결과를 전달해야 이어지는 단계가 이를 사용할 수 있다
+        previous = [(s.description, s.result) for s in completed]
         try:
             result = self.llm.complete(
-                f"다음 단계를 실행하세요: {step.description}",
+                f"이전 단계의 결과: {previous}\n다음 단계를 실행하세요: {step.description}",
                 tools=ALLOWED_TOOLS,
             )
             step.result = result
@@ -118,14 +120,17 @@ class PlanAndExecuteAgent:
             step.status = "failed"
             return False
 
-    def _replan(self, goal: str, failed_step: Step, remaining: list[Step]) -> list[Step]:
+    def _replan(
+        self, goal: str, completed: list[Step], failed_step: Step, remaining: list[Step]
+    ) -> list[Step]:
         prompt = f"""
 원래 목표: {goal}
+완료한 단계: {[(s.description, s.result) for s in completed]}
 실패한 단계: {failed_step.description}
 실패 원인: {failed_step.result}
 남은 단계들: {[s.description for s in remaining]}
 
-실패를 고려하여 나머지 계획을 수정하세요.
+완료한 단계는 반복하지 말고, 실패를 고려하여 나머지 계획을 수정하세요.
 """
         return self._parse_steps(self.llm.complete(prompt))
 ```

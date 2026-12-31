@@ -1,6 +1,6 @@
 ---
 title: A/B 테스트와 반복 개선
-description: Harness 버전 관리, 실험 설계, Manus의 반복 최적화 접근법을 활용한 데이터 기반 반복 개선 주기를 다룹니다.
+description: Harness 버전 관리, 실험 설계, 반복 최적화 절차를 활용한 데이터 기반 반복 개선 주기를 다룹니다.
 sidebar:
   order: 4
 learning_objectives:
@@ -13,8 +13,8 @@ references:
     url: https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
-  - title: "Statistical Significance in A/B Testing"
-    url: https://statisticsbyjim.com/hypothesis-testing/statistical-significance/
+  - title: "How Not To Run an A/B Test - Evan Miller"
+    url: https://www.evanmiller.org/how-not-to-run-an-ab-test.html
   - title: "Demystifying evals for AI agents"
     url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 ---
@@ -26,12 +26,12 @@ import Quiz from '../../../components/learning/Quiz';
 
 Harness를 "설정 파일" 처럼 다루면 개선이 느려집니다. Harness는 소프트웨어이며, **버전 관리, 테스트, 배포 주기** 가 필요합니다. 같은 모델을 사용해도 도구와 검증 절차를 변경하면 결과가 달라질 수 있습니다.
 
-## Manus의 SGD 접근법
+## 반복 최적화 절차
 
-Manus(AI 에이전트 플랫폼)는 harness 최적화에 **SGD(Stochastic Graduate Descent)** 라고 농담처럼 부르는 반복 최적화 접근법을 사용합니다. 수학적 SGD가 아니라, 철학적 유사성을 차용한 것입니다.
+Manus(AI 에이전트 플랫폼)는 구조 탐색, 프롬프트 조정, 경험적 추측을 사람이 손으로 반복하는 과정을 농담처럼 **SGD**(Stochastic Graduate Descent)라고 [부릅니다](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus). 이런 시행착오를 재현할 수 있게 하려면 측정 절차가 필요합니다. 다음은 Manus가 공개한 절차가 아니라 이 레슨에서 제안하는 순서입니다.
 
 ```
-Manus SGD 접근법:
+반복 최적화 절차:
 1. 현재 harness로 벤치마크 실행 → 기준 점수 측정
 2. 실패한 케이스를 수동으로 분석 → 개선 가설 도출
 3. 한 번에 하나의 harness 변수만 변경
@@ -165,7 +165,7 @@ Week 2:
 
 ## 실패 분석 패턴
 
-트레이스 데이터에서 실패 패턴을 찾을 때는 [드리프트](https://docs.cloud.google.com/vertex-ai/docs/model-monitoring/overview)도 확인합니다. 지난달보다 어려운 작업의 비중이 늘었다면 전체 성공률이 낮아져도 하네스가 원인이라고 단정할 수 없습니다. 기준 기간과 최근 기간을 같은 작업 유형으로 나누고 입력 길이, 도구 오류율, 성공률을 비교하세요.
+트레이스 데이터에서 실패 패턴을 찾을 때는 [드리프트](https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/model-monitoring/overview)도 확인합니다. 지난달보다 어려운 작업의 비중이 늘었다면 전체 성공률이 낮아져도 하네스가 원인이라고 단정할 수 없습니다. 기준 기간과 최근 기간을 같은 작업 유형으로 나누고 입력 길이, 도구 오류율, 성공률을 비교하세요.
 
 ```typescript
 async function analyzeFailures(traces: TraceEvent[][]): Promise<ImprovementOpportunity[]> {
@@ -218,7 +218,7 @@ async function analyzeFailures(traces: TraceEvent[][]): Promise<ImprovementOppor
     exp-001.json  # v2.0 vs v2.1: 성공률 +3.2pp
     exp-002.json  # v2.1 vs v2.2: 성공률 +4.8pp
     exp-003.json  # v2.2 vs v2.3: 성공률 +6.0pp (채택)
-    exp-004.json  # v2.3 vs v2.3+리마인더: +1.1pp (inconclusive)
+    exp-004.json  # v2.3 vs v2.3+도구 설명 단축: +1.1pp (inconclusive)
 ```
 
 버전과 실험 이력을 관리하면 "왜 이 설계를 선택했는가" 를 나중에 추적할 수 있습니다. 팀 협업에서도 동일한 실험을 반복하는 낭비를 줄입니다.

@@ -19,7 +19,7 @@ references:
   - title: "Semantic Kernel planning"
     url: https://learn.microsoft.com/en-us/semantic-kernel/concepts/planning
   - title: "AutoGen documentation"
-    url: https://microsoft.github.io/autogen/
+    url: https://microsoft.github.io/autogen/stable/
   - title: "Semantic Kernel documentation"
     url: https://learn.microsoft.com/en-us/semantic-kernel/
   - title: "AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation"
@@ -70,7 +70,7 @@ assistant = autogen.AssistantAgent(
 # 사용자 프록시 (코드 실행 가능)
 user_proxy = autogen.UserProxyAgent(
     name="UserProxy",
-    human_input_mode="TERMINATE",  # 완료 키워드 감지 시 종료
+    human_input_mode="TERMINATE",  # 종료 조건에 도달하면 사람에게 입력을 요청
     max_consecutive_auto_reply=10,
     code_execution_config={
         "work_dir": "workspace",
@@ -157,7 +157,7 @@ Semantic Kernel의 플러그인은 에이전트가 사용할 기존 함수를 �
 import os
 from semantic_kernel import Kernel
 from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
-from semantic_kernel.core_plugins import FileIOPlugin, TextPlugin
+from semantic_kernel.core_plugins import TextPlugin, TimePlugin
 
 kernel = Kernel()
 
@@ -170,7 +170,7 @@ kernel.add_service(
 )
 
 # 플러그인 등록
-kernel.add_plugin(FileIOPlugin(), plugin_name="file")
+kernel.add_plugin(TimePlugin(), plugin_name="time")
 kernel.add_plugin(TextPlugin(), plugin_name="text")
 ```
 
@@ -267,11 +267,11 @@ print(await reviewer.run("def first(items): return items[0] 에서 빈 목록을
 | 항목 | AutoGen | Semantic Kernel |
 |---|---|---|
 | **실행 모델** | 에이전트 간 대화 | 플러그인 조합 |
-| **언어 지원** | Python | Python, C#, Java |
-| **강점** | 동적 협업, 코드 실행 | 엔터프라이즈, 계획 수립 |
+| **언어 지원** | Python, .NET(v0.4 Core) | Python, C#, Java |
+| **강점** | 동적 협업, 코드 실행 | 엔터프라이즈, 함수 호출 통합 |
 | **진입 장벽** | 낮음 | 중간 |
 | **적합한 팀** | 스타트업, 연구 | 엔터프라이즈, .NET 팀 |
-| **Human-in-the-Loop** | human_input_mode | 플래너 단계 중단 |
+| **Human-in-the-Loop** | human_input_mode | 함수 호출 필터에서 승인 확인 |
 
 <Aside type="tip" title="선택 기준">
   기존 AutoGen·Semantic Kernel 시스템의 구조를 이해하는 것과 신규 프로젝트의 SDK 선택을 구분하세요. 신규 구축은 MAF의 현재 지원 범위와 실행 계약을 확인하고, 전환은 기존 평가 과제에서 대화 흐름·도구 권한·종료 조건을 비교합니다.

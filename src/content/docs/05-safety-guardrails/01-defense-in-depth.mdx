@@ -130,6 +130,9 @@ def classify_risk(tool_name: str, params: dict) -> str:
 도구 실행 레이어 자체에서 위험 패턴을 감지하고 차단합니다.
 
 ```python
+class SecurityError(Exception):
+    pass
+
 DANGEROUS_PATTERNS = [
     r'rm\s+-rf\s+/',          # 루트 삭제
     r'chmod\s+777',           # 전체 권한 부여
@@ -266,7 +269,7 @@ PROTECTED_PATHS = [
 
 def write_file(path: str, content: str):
     expanded = os.path.expanduser(path)
-    if any(os.path.realpath(expanded) == os.path.realpath(p)
+    if any(os.path.realpath(expanded) == os.path.realpath(os.path.expanduser(p))
            for p in PROTECTED_PATHS):
         raise SecurityError(f"보호된 시스템 파일: {path}")
     # ...

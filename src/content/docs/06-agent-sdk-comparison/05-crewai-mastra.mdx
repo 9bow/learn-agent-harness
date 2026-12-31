@@ -125,7 +125,7 @@ print(result.raw)
 ```
 
 <Aside type="note" title="Process 옵션">
-  `Process.sequential`은 태스크를 순서대로 실행합니다. `Process.hierarchical`은 매니저 에이전트가 다른 에이전트에게 작업을 위임하는 계층 구조입니다. 복잡한 프로젝트에는 hierarchical이 더 유연합니다.
+  `Process.sequential`은 태스크를 순서대로 실행합니다. `Process.hierarchical`은 매니저 에이전트가 다른 에이전트에게 작업을 위임하는 계층 구조이며, [`manager_llm` 또는 `manager_agent`를 지정](https://docs.crewai.com/en/learn/hierarchical-process)해야 합니다. 위임 과정에서 모델 호출이 늘어나므로 순서를 미리 정할 수 있으면 sequential부터 사용합니다.
 </Aside>
 
 ---
@@ -172,7 +172,7 @@ const codeReviewAgent = new Agent({
   name: 'CodeReviewer',
   instructions: `당신은 시니어 코드 리뷰어입니다.
   보안, 성능, 가독성 관점에서 코드를 분석합니다.`,
-  model: 'anthropic/claude-sonnet-5.6',
+  model: 'anthropic/claude-sonnet-5-6',
   tools: { readFileTool },
 });
 ```

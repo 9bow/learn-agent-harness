@@ -10,7 +10,7 @@ learning_objectives:
   - 상황에 맞는 전략을 선택하는 판단 기준을 갖는다
 estimated_minutes: 35
 references:
-  - title: "LangChain - Context Engineering for Agents"
+  - title: "Context Engineering for Agents - LangChain"
     url: https://www.langchain.com/blog/context-engineering-for-agents
   - title: "What is Context Engineering? - Philipp Schmid"
     url: https://www.philschmid.de/context-engineering
@@ -105,7 +105,7 @@ def select_tools_for_task(task_description: str) -> list[Tool]:
 context_tools = select_tools_for_task(current_task)
 ```
 
-Cursor는 이 전략을 코드베이스 탐색에 적용합니다. 현재 편집 중인 파일과 의미적으로 관련된 파일만 컨텍스트에 포함시켜, 수만 줄의 코드베이스에서도 정확한 응답을 만들어냅니다.
+Cursor는 이 전략을 코드베이스 탐색에 적용합니다. 에이전트가 [시맨틱 검색](https://cursor.com/blog/semsearch)과 grep으로 관련 코드를 찾아 필요한 부분만 컨텍스트에 넣습니다.
 
 ## Compress: 컨텍스트 압축
 
@@ -150,7 +150,7 @@ Date:   Sun Mar 24 09:15:44 2024 +0900
 주요 변경 영역: auth/, user/, storage/
 ```
 
-압축 후 컨텍스트 사용량이 95% 감소하면서도 에이전트가 작업하는 데 필요한 정보는 유지됩니다.
+컨텍스트 사용량은 크게 줄지만 요약에 넣지 않은 세부 정보는 사라집니다. 감소율은 원본 길이와 요약 지침에 따라 다르므로, 원본을 파일로 남기고 실제 토큰 수와 작업 결과를 함께 확인합니다.
 
 <Aside type="caution" title="트리밍의 위험">
   단순 트리밍은 오래된 메시지를 버립니다. 그런데 "사용자가 처음에 영어로 답해달라고 요청했다"는 정보가 앞쪽에 있었다면? 트리밍 후 에이전트는 이를 잊어버립니다. 중요한 지시사항은 시스템 프롬프트로 이동시킨 후 트리밍하는 것이 안전합니다.
@@ -197,7 +197,7 @@ for step in agent_loop:
 
 **컨텍스트 오염(Context Pollution)**: 관련 없는 정보가 섞이면 모델이 엉뚱한 곳에 집중합니다. "파이썬 코드 작성" 요청인데 이전 대화의 SQL 스키마 정보가 가득하면, 모델은 Python과 SQL을 혼용한 답변을 생성할 수 있습니다.
 
-**컨텍스트 건망증(Context Amnesia)**: Compress나 Trim을 너무 공격적으로 적용하면 중요한 지시사항이 사라집니다. "절대 외부 API를 호출하지 말 것"이라는 보안 제약이 트리밍으로 제거되는 경우가 실제로 발생합니다.
+**컨텍스트 건망증(Context Amnesia)**: Compress나 Trim을 너무 공격적으로 적용하면 중요한 지시사항이 사라집니다. "절대 외부 API를 호출하지 말 것"이라는 보안 제약이 대화 앞부분에만 있으면 트리밍으로 함께 제거될 수 있습니다.
 
 <Aside type="danger" title="보안 지시사항과 트리밍">
   보안 관련 제약, 사용자 권한, 핵심 행동 원칙은 절대 트리밍 대상이 되어서는 안 됩니다. 이런 정보는 항상 시스템 프롬프트에 고정하고 대화 히스토리에는 두지 마세요.
@@ -230,13 +230,14 @@ for step in agent_loop:
 
 1. **Write**: `CLAUDE.md`에 프로젝트 규칙과 결정 이력을 저장. 매 세션에서 읽어 컨텍스트 연속성 확보.
 2. **Select**: 사용자 명령과 관련된 파일만 읽기. 전체 코드베이스를 컨텍스트에 올리지 않음.
-3. **Compress**: 긴 CLI 출력(빌드 로그, 테스트 결과)을 에러/경고 중심으로 압축.
+3. **Compress**: 컨텍스트가 한도에 가까워지면 [대화를 자동으로 요약](https://code.claude.com/docs/en/how-claude-code-works). 요청과 핵심 코드는 남지만 초반의 세부 지시는 사라질 수 있으므로, 계속 지켜야 할 규칙은 `CLAUDE.md`에 저장.
 4. **Isolate**: 복잡한 리팩터링은 서브태스크로 분리해 독립 실행.
 
-**Cursor**는 Select와 Compress에 특히 집중합니다.
+**Cursor**는 처음부터 많은 정보를 넣지 않고 에이전트가 필요할 때 찾게 하는 [동적 컨텍스트 탐색](https://cursor.com/blog/dynamic-context-discovery)을 설명합니다.
 
-- 열린 파일, 최근 편집 파일, 현재 커서 위치 주변 코드를 우선 선택(Select).
-- 관련 없는 임포트나 타입 정의는 요약된 형태로 압축(Compress).
+- 긴 도구 응답과 터미널 출력은 파일에 저장(Write)하고, 에이전트가 끝부분부터 확인해 필요한 만큼만 읽음(Select).
+- MCP 도구는 이름 정도만 미리 제공하고, 상세 설명은 작업에 필요할 때 조회(Select).
+- 한도에 도달하면 대화를 요약(Compress)하고, 빠진 내용을 찾을 수 있도록 대화 기록 파일의 위치를 함께 전달.
 - 절감량과 품질은 실제 코드베이스와 검색 설정에서 측정하며, 고정된 토큰 비율을 가정하지 않음.
 
 <Aside type="tip" title="전략 조합">

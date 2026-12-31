@@ -11,14 +11,14 @@ estimated_minutes: 20
 references:
   - title: "LLM Powered Autonomous Agents - Lilian Weng"
     url: https://lilianweng.github.io/posts/2023-06-23-agent/
-  - title: "Anthropic Agent Glossary"
+  - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
-  - title: "OpenAI Function Calling Docs"
-    url: https://platform.openai.com/docs/guides/function-calling
+  - title: "OpenAI Function Calling Guide"
+    url: https://developers.openai.com/api/docs/guides/function-calling
   - title: "LangGraph Documentation"
-    url: https://langchain-ai.github.io/langgraph/
+    url: https://docs.langchain.com/oss/python/langgraph/overview
   - title: "AutoGen Documentation"
-    url: https://microsoft.github.io/autogen/
+    url: https://microsoft.github.io/autogen/stable/
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -146,7 +146,7 @@ agent_A.run(task)
 |---|---|---|---|
 | **LangGraph** | 상태 기계(Graph) 기반 워크플로 | 실행 흐름 시각화, 복잡한 루프 제어 | 초기 학습 곡선 높음 |
 | **CrewAI** | Role 기반 에이전트 팀 | 에이전트 역할 분리가 직관적 | 세밀한 제어가 어려울 수 있음 |
-| **AutoGen** | 에이전트 간 대화(Conversation) 중심 | 멀티에이전트 토론 구성 용이 | 대화 관리 비용 높음 |
+| **AutoGen** | 에이전트 간 대화(Conversation) 중심 | 멀티에이전트 토론 구성 용이 | [저장소가 보관되어](https://github.com/microsoft/autogen) 수정이 중단됨. 신규 프로젝트는 후속 Microsoft Agent Framework를 검토 |
 | **Mastra** | TypeScript 네이티브, 워크플로 + 에이전트 통합 | JS/TS 생태계 친화적 | Python 대비 라이브러리 생태계 좁음 |
 
 <Aside type="note" title="프레임워크 선택 기준">

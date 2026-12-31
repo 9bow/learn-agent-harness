@@ -17,7 +17,7 @@
 | Agent Card | 에이전트 카드 | 에이전트의 기능과 접속 정보를 알리는 A2A 메타데이터 | [A2A specification](https://a2a-protocol.org/latest/specification/) |
 | Least Privilege | 최소 권한 | 작업에 필요한 최소한의 권한만 부여하는 보안 원칙 | [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) |
 | Deterministic Fixture | 결정론적 픽스처 | 같은 입력에서 재현 가능한 검증 결과를 만드는 테스트 고정 자료 | [SWE-bench harness](https://github.com/SWE-bench/SWE-bench/blob/main/docs/reference/harness.md) |
-| Evaluation Harness | 평가 하네스 | 고정 환경·입력·판정기로 에이전트의 결과를 반복 평가하는 시스템 | [Terminal-Bench](https://github.com/laude-institute/terminal-bench) |
+| Evaluation Harness | 평가 하네스 | 고정 환경·입력·판정기로 에이전트의 결과를 반복 평가하는 시스템 | [Terminal-Bench](https://github.com/harbor-framework/terminal-bench-1) |
 | Trace / Span | 트레이스 / 스팬 | 작업 전체와 그 안의 모델·도구·승인 이벤트를 나타내는 관측성 단위 | [OpenTelemetry GenAI](https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/) |
 | Prompt Injection | 프롬프트 인젝션 | 신뢰할 수 없는 입력이 모델의 지시 우선순위를 바꾸려는 공격 | [NIST AI RMF GenAI Profile](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) |
 | pass@k | k회 중 한 번 이상 성공할 확률 | 여러 후보 중 하나를 검증해 채택할 수 있는 작업의 성공 가능성 | [Anthropic 평가 가이드](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) |

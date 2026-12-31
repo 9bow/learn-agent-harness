@@ -18,8 +18,8 @@ references:
     url: https://aws.amazon.com/event-driven-architecture/
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
-  - title: "Multi-Agent Collaboration - AutoGen"
-    url: https://microsoft.github.io/autogen/
+  - title: "Workflow orchestrations - Microsoft Agent Framework"
+    url: https://learn.microsoft.com/en-us/agent-framework/workflows/orchestrations/
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -30,10 +30,10 @@ import { Aside } from '@astrojs/starlight/components';
 
 ```
 단일 에이전트 한계:
-- 컨텍스트 윈도우 한도 (대규모 코드베이스 처리 불가)
-- 직렬 실행 (병렬 작업 불가)
-- 단일 실패 지점 (에이전트 실패 시 전체 중단)
-- 특화 불가 (모든 작업을 동일한 에이전트가 처리)
+- 컨텍스트 윈도우 한도 (대규모 작업은 검색·요약을 반복해야 함)
+- 하나의 추론 흐름 (도구는 병렬 호출해도 판단은 순차적)
+- 단일 실패 지점 (체크포인트가 없으면 실패 시 전체 재시작)
+- 역할별 분리의 한계 (모델·프롬프트·권한을 작업마다 나누기 어려움)
 ```
 
 분산 에이전트 시스템은 이 문제를 마이크로서비스와 유사한 방식으로 해결합니다.
@@ -245,7 +245,7 @@ class AgentOrchestrator {
 
 | 기준 | 중앙화 선택 | 분산화 선택 |
 |---|---|---|
-| 팀 규모 | 1~5명 | 10명 이상 |
+| 팀 구조 | 한 팀이 전체를 운영 | 여러 팀이 에이전트를 따로 배포 |
 | 작업 복잡도 | 단순, 순차적 | 복잡, 병렬 가능 |
 | 컨텍스트 크기 | 단일 컨텍스트로 충분 | 다수의 대용량 컨텍스트 필요 |
 | 실패 허용도 | 단순 재시도로 충분 | 부분 실패 허용 필요 |

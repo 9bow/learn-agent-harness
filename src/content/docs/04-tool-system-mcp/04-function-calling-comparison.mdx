@@ -12,12 +12,10 @@ references:
   - title: "OpenAI function calling with Responses"
     url: https://developers.openai.com/api/docs/guides/function-calling
     accessed: "2026-10-23"
-  - title: "OpenAI Function Calling 가이드"
-    url: https://platform.openai.com/docs/guides/function-calling
   - title: "Anthropic Tool Use 문서"
     url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
   - title: "Google Gemini Function Calling"
-    url: https://ai.google.dev/gemini-api/docs/function-calling
+    url: https://aistudio.google.com/docs/function-calling
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -35,7 +33,7 @@ import { Aside } from '@astrojs/starlight/components';
 ### OpenAI Chat Completions
 
 ```typescript
-const tools: OpenAI.Tool[] = [
+const tools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
   {
     type: 'function',
     function: {
@@ -57,7 +55,7 @@ const response = await openai.chat.completions.create({
   model: process.env.OPENAI_MODEL!,
   messages: [{ role: 'user', content: '서울 날씨 알려줘' }],
   tools,
-  tool_choice: 'auto', // 'none' | 'auto' | { type: 'function', function: { name } }
+  tool_choice: 'auto', // 'none' | 'auto' | 'required' | { type: 'function', function: { name } }
 });
 ```
 
@@ -244,7 +242,7 @@ function toAnthropicTools(tools: UnifiedTool[]): Anthropic.Tool[] {
   }));
 }
 
-function toOpenAITools(tools: UnifiedTool[]): OpenAI.Tool[] {
+function toOpenAITools(tools: UnifiedTool[]): OpenAI.Chat.Completions.ChatCompletionTool[] {
   return tools.map((t) => ({
     type: 'function',
     function: {

@@ -10,7 +10,7 @@ learning_objectives:
 estimated_minutes: 25
 references:
   - title: "Model Context Protocol 공식 문서"
-    url: https://modelcontextprotocol.io
+    url: https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro
   - title: "MCP Specification 2026-07-28"
     url: https://modelcontextprotocol.io/specification/2026-07-28
     accessed: "2026-10-23"
@@ -21,7 +21,7 @@ references:
   - title: "MCP 2026-07-28 release"
     url: https://blog.modelcontextprotocol.io/posts/2026-07-28/
   - title: "MCP GitHub Repository"
-    url: https://github.com/modelcontextprotocol/specification
+    url: https://github.com/modelcontextprotocol/modelcontextprotocol
   - title: "Anthropic - Introducing MCP"
     url: https://www.anthropic.com/news/model-context-protocol
   - title: "MCP Specification 2025-11-25 - 호환 구현"
@@ -37,9 +37,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 AI 에이전트가 외부 시스템(데이터베이스, API, 파일 시스템)과 통합될 때, 기존에는 각 LLM 제공자마다 서로 다른 방식으로 도구를 정의해야 했습니다. OpenAI 방식으로 작성한 도구는 Anthropic 모델에서 그대로 쓸 수 없고, 새 모델이 나올 때마다 통합 코드를 다시 작성해야 했습니다.
 
-**MCP(Model Context Protocol)**는 Anthropic이 2024년 11월 공개한 **오픈 표준**입니다. LLM과 외부 도구 사이의 공통 언어를 정의하여, 한 번 만든 MCP 서버를 모든 호환 클라이언트에서 사용할 수 있습니다.
+**MCP**(Model Context Protocol)는 Anthropic이 2024년 11월 공개한 **오픈 표준**입니다. LLM과 외부 도구 사이의 공통 언어를 정의하여, 한 번 만든 MCP 서버를 모든 호환 클라이언트에서 사용할 수 있습니다.
 
-> "MCP is to AI tools what USB-C is to device charging." — 다양한 기기를 하나의 표준 포트로 연결하듯, MCP는 다양한 AI 클라이언트를 하나의 서버 인터페이스로 연결합니다.
+[MCP 공식 문서](https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro)는 MCP를 AI 애플리케이션의 USB-C 포트에 비유합니다. 여러 기기를 하나의 표준 포트로 연결하듯, 다양한 AI 클라이언트와 외부 시스템을 하나의 표준 인터페이스로 연결한다는 뜻입니다.
 
 ### 기존 방식과의 비교
 
@@ -269,6 +269,7 @@ Resources는 정적 리소스와 동적 리소스 두 종류로 나뉩니다.
   "description": "코드 리뷰 요청 템플릿",
   "arguments": [
     { "name": "language", "required": true },
+    { "name": "code", "required": true },
     { "name": "focus", "required": false }
   ]
 }
@@ -284,7 +285,7 @@ Resources는 정적 리소스와 동적 리소스 두 종류로 나뉩니다.
       "role": "user",
       "content": {
         "type": "text",
-        "text": "다음 TypeScript 코드를 리뷰해 주세요. 보안 측면에 집중하세요:\n\n{{code}}"
+        "text": "다음 TypeScript 코드를 리뷰해 주세요. 보안 측면에 집중하세요:\n\nconst query = `SELECT * FROM users WHERE id = ${id}`;"
       }
     }
   ]

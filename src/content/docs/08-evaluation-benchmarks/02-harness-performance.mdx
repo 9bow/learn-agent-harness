@@ -9,12 +9,12 @@ learning_objectives:
   - 벤치마크 증거를 바탕으로 harness 개선 우선순위를 결정할 수 있다
 estimated_minutes: 20
 references:
-  - title: "SWE-bench Leaderboard"
+  - title: "SWE-bench Leaderboards"
     url: https://www.swebench.com/
   - title: "Demystifying evals for AI agents"
     url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
     accessed: "2026-12-26"
-  - title: "Improving Deep Agents with Harness Engineering"
+  - title: "Improving Deep Agents with Harness Engineering - LangChain"
     url: https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering
   - title: "Building effective agents - Anthropic"
     url: https://www.anthropic.com/research/building-effective-agents
@@ -129,7 +129,7 @@ class MetricsCollector {
 ┌──────────────────┬────────────────────┐
 │ 변수             │ 값                 │
 ├──────────────────┼────────────────────┤
-│ 작업셋           │ 동일 (예: SWE-bench Verified 100개) │
+│ 작업셋           │ 동일 (예: 자체 평가 과제 100개) │
 │ 기반 모델        │ 동일 모델 스냅샷            │
 │ 생성 설정        │ 모델이 지원하는 동일 설정 │
 │ 변경 요소        │ Harness A vs B     │
@@ -186,7 +186,7 @@ async function compareHarnesses(
 아래 수치는 계산 연습용 가상 데이터입니다. 버전별로 100개 과제를 한 번씩 실행했습니다. 두 가지 변경을 한꺼번에 적용했으므로 각각의 기여도를 알려면 변경을 분리해 다시 실험해야 합니다.
 
 ```
-Harness v2.3 vs v2.2 비교 (SWE-bench Verified 100개 샘플)
+Harness v2.3 vs v2.2 비교 (자체 평가 과제 100개)
 ═══════════════════════════════════════════════════════
 
 지표               v2.2      v2.3      변화

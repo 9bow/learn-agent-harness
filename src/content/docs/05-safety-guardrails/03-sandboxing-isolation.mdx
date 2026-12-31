@@ -10,7 +10,7 @@ learning_objectives:
 estimated_minutes: 25
 references:
   - title: "E2B - Code Execution for AI Agents"
-    url: https://docs.e2b.dev
+    url: https://docs.e2b.dev/
   - title: "Securely deploying AI agents"
     url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
     accessed: "2026-12-31"
@@ -122,6 +122,9 @@ import shlex
 ALLOWED_COMMANDS = {"python", "node", "npm", "pytest", "git"}
 SHELL_TIMEOUT = 30  # 초
 
+class SecurityError(Exception):
+    pass
+
 def safe_exec(command: str) -> str:
     # 명령어 파싱 및 허용 목록 확인
     parts = shlex.split(command)
@@ -134,7 +137,7 @@ def safe_exec(command: str) -> str:
         text=True,
         timeout=SHELL_TIMEOUT,
         cwd="/workspace",          # 작업 디렉터리 제한
-        env={"PATH": "/usr/bin"},  # 환경 변수 제한
+        env={"PATH": "/usr/local/bin:/usr/bin:/bin"},  # 호스트 환경 변수를 넘기지 않음
     )
     # 실패 근거인 종료 코드와 stderr도 보존
     return f"exit={result.returncode}\nstdout={result.stdout[:10_000]}\nstderr={result.stderr[:10_000]}"
@@ -219,19 +222,27 @@ Claude Code의 [Bash 샌드박스](https://code.claude.com/docs/en/sandboxing)�
 E2B는 에이전트를 위한 **관리형 클라우드 샌드박스**입니다. 직접 Docker를 관리하지 않고 안전한 코드 실행 환경을 제공합니다.
 
 ```typescript
+import { readFile } from 'node:fs/promises';
 import { Sandbox } from '@e2b/code-interpreter';
 
 const sandbox = await Sandbox.create();
+try {
+  // 샌드박스는 로컬 파일을 볼 수 없으므로 입력을 먼저 업로드
+  await sandbox.files.write('/home/user/input.csv', await readFile('input.csv', 'utf8'));
 
-// 에이전트가 생성한 코드를 격리된 환경에서 실행
-const result = await sandbox.runCode(`
+  // 에이전트가 생성한 코드를 격리된 환경에서 실행
+  const result = await sandbox.runCode(`
 import pandas as pd
-df = pd.read_csv('/data/input.csv')
+df = pd.read_csv('/home/user/input.csv')
 print(df.describe())
 `);
 
-console.log(result.text);
-await sandbox.kill();
+  if (result.error) throw new Error(`${result.error.name}: ${result.error.value}`);
+  // print 출력은 logs.stdout에, 마지막 표현식의 값은 result.text에 담김
+  console.log(result.logs.stdout.join(''));
+} finally {
+  await sandbox.kill();
+}
 ```
 
 <Aside type="tip" title="E2B 사용 시기">
