@@ -14,7 +14,7 @@ references:
   - title: "Prompt Caching - Anthropic Documentation"
     url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
   - title: "OpenAI API Pricing"
-    url: https://openai.com/api/pricing/
+    url: https://developers.openai.com/api/docs/pricing
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -283,7 +283,7 @@ name: Daily Cost Alert
 
 on:
   schedule:
-    - cron: '0 0 * * *'  # UTC 기준 00:00 = 한국 시간 오전 9시
+    - cron: '0 5 * * *'  # UTC 05:00 = 한국 시간 오후 2시
 
 jobs:
   check-cost:
@@ -297,18 +297,26 @@ jobs:
 
       - name: Check daily spend
         env:
+          ANTHROPIC_ADMIN_KEY: ${{ secrets.ANTHROPIC_ADMIN_KEY }}
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
         run: |
+          # 전날(UTC) 비용을 달러 숫자로만 출력하는 스크립트
           DAILY_COST=$(node scripts/get-daily-cost.js)
           BUDGET=50  # $50/일 예산
 
-          if (( $(echo "$DAILY_COST > $BUDGET" | bc -l) )); then
+          # 빈 값이나 오류 메시지를 0달러로 취급하지 않는다
+          [[ "$DAILY_COST" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::비용 조회 실패"; exit 1; }
+
+          if awk -v cost="$DAILY_COST" -v budget="$BUDGET" 'BEGIN { exit !(cost > budget) }'; then
             echo "::warning::일일 비용 초과: \$${DAILY_COST} (예산: \$${BUDGET})"
             # Slack 알림 전송
-            curl -X POST "$SLACK_WEBHOOK" \
+            curl --fail --silent --show-error -X POST "$SLACK_WEBHOOK" \
+              -H 'Content-Type: application/json' \
               -d "{\"text\": \"AI 에이전트 일일 비용 경고: \$${DAILY_COST}\"}"
           fi
 ```
+
+`get-daily-cost.js`는 직접 작성합니다. Claude API라면 [Usage and Cost Analytics API](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api)로 조회할 수 있고, 조직 전체를 읽는 Admin API 키가 필요하므로 저장소 시크릿에 둡니다. 이 API의 데이터는 보통 4시간 안에, 늦으면 24시간 뒤에 갱신됩니다. 그래서 자정 직후가 아니라 UTC 05:00에 전날 값을 읽으며, 그때도 집계가 덜 끝났을 수 있습니다. 이 알림은 하루가 지난 뒤에 오기 때문에 실행 중인 지출을 막지 못합니다. 앞의 예산 검사와 함께 사용합니다.
 
 ## 비용 절감 체크리스트
 

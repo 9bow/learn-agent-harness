@@ -13,9 +13,13 @@ references:
     url: https://github.com/open-telemetry/semantic-conventions-genai
   - title: "LangSmith Documentation"
     url: https://docs.langchain.com/langsmith/observability
-  - title: "Braintrust AI Observability"
-    url: https://www.braintrust.dev/docs
-  - title: "OpenTelemetry for AI Applications"
+  - title: "LangSmith - Log traces to an agent"
+    url: https://docs.langchain.com/langsmith/log-traces-to-agent
+    accessed: "2026-12-31"
+  - title: "Braintrust - Advanced tracing"
+    url: https://docs.braintrust.dev/instrument/advanced-tracing
+    accessed: "2026-12-31"
+  - title: "OpenTelemetry Documentation"
     url: https://opentelemetry.io/docs/
 ---
 
@@ -41,14 +45,14 @@ type TraceEvent =
   | { type: 'agent_end'; taskId: string; success: boolean; turns: number; totalTokens: number; costUsd: number }
   | { type: 'llm_request'; taskId: string; turn: number; messageCount: number; systemLength: number; toolCount: number }
   | { type: 'llm_response'; taskId: string; turn: number; stopReason: string; outputTokens: number; latencyMs: number }
-  | { type: 'tool_call'; taskId: string; turn: number; toolName: string; input: unknown }
-  | { type: 'tool_result'; taskId: string; turn: number; toolName: string; success: boolean; outputLength: number; latencyMs: number }
+  | { type: 'tool_call'; taskId: string; callId: string; turn: number; toolName: string; input: unknown }
+  | { type: 'tool_result'; taskId: string; callId: string; turn: number; toolName: string; success: boolean; outputLength: number; latencyMs: number }
   | { type: 'context_compaction'; taskId: string; turn: number; beforeTokens: number; afterTokens: number }
   | { type: 'approval_requested'; taskId: string; toolName: string; approved: boolean }
   | { type: 'error'; taskId: string; turn: number; errorType: string; message: string; retried: boolean };
 ```
 
-모든 이벤트에 `taskId`를 넣어야 동시에 실행한 작업의 도구 호출을 올바른 부모에 연결할 수 있습니다. 각 이벤트 타입은 명확한 목적을 가집니다.
+모든 이벤트에 `taskId`를 넣어야 동시에 실행한 작업의 도구 호출을 올바른 부모에 연결할 수 있습니다. 한 턴에 같은 도구를 여러 번 부를 수 있으므로 `callId`로 호출과 결과를 짝짓습니다. 각 이벤트 타입은 명확한 목적을 가집니다.
 
 | 이벤트 | 분석 목적 |
 |--------|-----------|
@@ -118,17 +122,21 @@ class FileTracer implements Tracer {
 
 ## LangSmith 통합
 
-LangSmith는 LangChain 에코시스템의 observability 플랫폼이지만, 커스텀 에이전트와도 통합할 수 있습니다.
+LangSmith는 LangChain 없이 만든 에이전트의 트레이스도 받습니다. 현재 문서는 트레이스를 프로젝트 이름 대신 [에이전트와 환경](https://docs.langchain.com/langsmith/log-traces-to-agent)으로 보내도록 안내합니다. 워크스페이스에 에이전트를 먼저 등록하고, 환경은 `local`, `development`, `staging`, `production` 중에서 고릅니다. 아래 코드는 `langsmith` 0.16.3 기준입니다.
 
 ```typescript
-import { Client, RunTree } from 'langsmith';
+import { AgentAddress, Client, RunTree } from 'langsmith';
 
 class LangSmithTracer implements Tracer {
   private client: Client;
+  private address: AgentAddress;
   private runs = new Map<string, RunTree>();
+  private toolRuns = new Map<string, RunTree>();
+  private pending: Promise<void>[] = [];
 
-  constructor(apiKey: string, private projectName: string) {
+  constructor(apiKey: string, agentId: string, environment: string) {
     this.client = new Client({ apiKey });
+    this.address = new AgentAddress(agentId, environment);
   }
 
   trace(event: TraceEvent): void {
@@ -138,85 +146,126 @@ class LangSmithTracer implements Tracer {
           name: 'agent_run',
           run_type: 'chain',
           inputs: { task: event.task },
-          project_name: this.projectName,
+          address: this.address,
           client: this.client,
         });
-        run.postRun();
         this.runs.set(event.taskId, run);
+        this.pending.push(run.postRun());
         break;
       }
       case 'tool_call': {
         // 같은 taskId의 작업 아래에 툴 호출을 자식 run으로 기록
-        const parent = this.runs.get(event.taskId);
-        if (parent) {
-          const toolRun = parent.createChild({
-            name: event.toolName,
-            run_type: 'tool',
-            inputs: event.input as Record<string, unknown>,
-          });
-          toolRun.postRun();
+        const toolRun = this.runs.get(event.taskId)?.createChild({
+          name: event.toolName,
+          run_type: 'tool',
+          inputs: { input: event.input },
+        });
+        if (toolRun) {
+          this.toolRuns.set(event.callId, toolRun);
+          this.pending.push(toolRun.postRun());
+        }
+        break;
+      }
+      case 'tool_result': {
+        const toolRun = this.toolRuns.get(event.callId);
+        if (toolRun) {
+          this.toolRuns.delete(event.callId);
+          this.pending.push(this.finish(
+            toolRun,
+            { outputLength: event.outputLength },
+            event.success ? undefined : 'tool_failed',
+          ));
         }
         break;
       }
       case 'agent_end': {
         const run = this.runs.get(event.taskId);
         if (run) {
-          run.end({ success: event.success, turns: event.turns });
-          run.patchRun();
           this.runs.delete(event.taskId);
+          this.pending.push(this.finish(
+            run,
+            { success: event.success, turns: event.turns },
+            event.success ? undefined : 'agent_failed',
+          ));
         }
         break;
       }
     }
   }
 
-  async flush(): Promise<void> {}
+  private async finish(run: RunTree, outputs: Record<string, unknown>, error?: string): Promise<void> {
+    await run.end(outputs, error);
+    await run.patchRun();
+  }
+
+  async flush(): Promise<void> {
+    const pending = this.pending;
+    this.pending = [];
+    await Promise.all(pending);
+    // SDK는 백그라운드에서 묶어 보내므로 프로세스 종료 전에 전송을 기다린다
+    await this.client.awaitPendingTraceBatches();
+  }
 }
 ```
 
-<Aside type="tip" title="LangSmith vs Braintrust 선택">
-**LangSmith** 는 LangChain 기반 프로젝트에 적합합니다. 기존 LangChain 컴포넌트와 자동 통합됩니다. **Braintrust** 는 프레임워크 독립적이며, 프롬프트 버전 관리와 A/B 테스트 기능이 강력합니다. 커스텀 harness에는 Braintrust가 더 적합할 때가 많습니다.
-</Aside>
+`tool_result`에서 자식 run을 끝내지 않으면 화면에 계속 실행 중으로 남습니다. 이처럼 부모와 자식을 직접 연결하는 방식은 실수하기 쉽습니다. 함수 단위로 기록해도 된다면 호출 관계를 자동으로 잇는 [`traceable`](https://docs.langchain.com/langsmith/annotate-code)을 먼저 검토합니다.
 
 ## Braintrust 통합
 
+Braintrust는 실행 중인 서비스의 기록과 평가 실험을 구분합니다. 운영 트레이스는 `initLogger()`로 프로젝트 로그에 보내고, `init()`은 데이터셋으로 버전을 비교하는 실험에 사용합니다. 아래 코드는 `braintrust` 4.4.0 기준입니다.
+
 ```typescript
-import * as braintrust from 'braintrust';
+import { initLogger, type Span } from 'braintrust';
 
 class BraintrustTracer implements Tracer {
-  private experiment: braintrust.Experiment | null = null;
-  private spans = new Map<string, braintrust.Span>();
+  private logger;
+  private spans = new Map<string, Span>();
+  private toolSpans = new Map<string, Span>();
 
-  constructor(private projectName: string, private experimentName: string) {}
-
-  async init(): Promise<void> {
-    this.experiment = await braintrust.init(this.projectName, {
-      experiment: this.experimentName,
-    });
+  constructor(apiKey: string, projectName: string) {
+    this.logger = initLogger({ apiKey, projectName });
   }
 
   trace(event: TraceEvent): void {
-    if (!this.experiment) return;
-
     switch (event.type) {
-      case 'agent_start': {
-        const span = this.experiment.startSpan({
+      case 'agent_start':
+        this.spans.set(event.taskId, this.logger.startSpan({
           name: 'agent',
-          input: event.task,
+          type: 'task',
+          event: { input: event.task },
+        }));
+        break;
+      case 'tool_call': {
+        const span = this.spans.get(event.taskId)?.startSpan({
+          name: event.toolName,
+          type: 'tool',
+          event: { input: event.input, metadata: { tool_call_id: event.callId } },
         });
-        this.spans.set(event.taskId, span);
+        if (span) this.toolSpans.set(event.callId, span);
+        break;
+      }
+      case 'tool_result': {
+        const span = this.toolSpans.get(event.callId);
+        if (span) {
+          this.toolSpans.delete(event.callId);
+          span.log({
+            output: { outputLength: event.outputLength },
+            ...(event.success ? {} : { error: 'tool_failed' }),
+          });
+          span.end();
+        }
         break;
       }
       case 'agent_end': {
         const span = this.spans.get(event.taskId);
         if (span) {
+          this.spans.delete(event.taskId);
           span.log({
             output: { success: event.success, turns: event.turns },
             scores: { success: event.success ? 1 : 0 },
-            metrics: { tokens: event.totalTokens, cost: event.costUsd },
+            metrics: { tokens: event.totalTokens, estimated_cost: event.costUsd },
           });
           span.end();
-          this.spans.delete(event.taskId);
         }
         break;
       }
@@ -224,10 +273,16 @@ class BraintrustTracer implements Tracer {
   }
 
   async flush(): Promise<void> {
-    await this.experiment?.flush();
+    await this.logger.flush();
   }
 }
 ```
+
+입력은 `startSpan`의 `event` 안에 넣고, 직접 계산한 비용은 `estimated_cost`로 기록합니다. Braintrust는 한 트레이스에 속한 모든 span의 토큰과 비용을 [합산](https://docs.braintrust.dev/instrument/advanced-tracing)합니다. 모델 호출 span에 토큰을 따로 기록하기 시작하면 작업 span의 합계는 빼야 두 번 세지 않습니다.
+
+<Aside type="tip" title="LangSmith와 Braintrust 중 고르기">
+두 제품 모두 특정 프레임워크 없이 쓸 수 있고, 트레이스와 평가, 프롬프트 버전 관리를 제공합니다. LangChain이나 LangGraph를 쓴다면 LangSmith는 환경 변수만으로 실행을 기록합니다. 그 밖에는 같은 작업의 트레이스를 양쪽에 보내 검색과 비교 화면, 데이터 보관 위치, 요금을 직접 확인하고 고릅니다. 나중에 바꿀 가능성이 있다면 아래의 OpenTelemetry처럼 제품에 묶이지 않는 형식으로 먼저 계측합니다.
+</Aside>
 
 ## 표준 트레이스와 민감 데이터
 

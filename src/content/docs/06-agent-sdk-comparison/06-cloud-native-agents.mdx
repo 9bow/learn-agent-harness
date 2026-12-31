@@ -167,6 +167,7 @@ Memory, Gateway, Identity, 관측성 서비스는 두 방식 모두에서 함께
 
 ```python
 import os
+import time
 import uuid
 import boto3
 
@@ -187,19 +188,34 @@ harness = control.create_harness(
     timeoutSeconds=300,
 )["harness"]
 
-# 생성은 비동기이므로 get_harness로 상태가 READY인지 확인한 뒤 호출
+# 생성은 비동기이므로 READY가 된 뒤 호출
+deadline = time.monotonic() + 600
+while harness["status"] != "READY":
+    if harness["status"] != "CREATING" or time.monotonic() > deadline:
+        raise RuntimeError(f"{harness['status']}: {harness.get('failureReason', '')}")
+    time.sleep(5)
+    harness = control.get_harness(harnessId=harness["harnessId"])["harness"]
+
 runtime = boto3.client("bedrock-agentcore", region_name="us-east-1")
 response = runtime.invoke_harness(
     harnessArn=harness["arn"],
     runtimeSessionId=str(uuid.uuid4()),  # 같은 대화는 같은 ID를 재사용
     messages=[{"role": "user", "content": [{"text": "주문 A-100의 상태를 알려주세요"}]}],
 )
+stop_reason = None
 for event in response["stream"]:
     if "contentBlockDelta" in event:
         print(event["contentBlockDelta"]["delta"].get("text", ""), end="")
+    elif "messageStop" in event:
+        stop_reason = event["messageStop"]["stopReason"]  # 도구 호출마다 나오므로 마지막 값을 확인
+
+if stop_reason != "end_turn":
+    raise RuntimeError(f"완료되지 않은 응답: {stop_reason}")
 ```
 
-`allowedTools`를 생략하면 기본 제공 셸과 파일 도구까지 허용됩니다. 필요한 도구만 적고 반복 횟수와 시간 한도를 함께 설정합니다. 실행 역할, Gateway, 모델 접근 권한은 미리 준비해야 하며 사용량에 따라 요금이 발생합니다. 세션 ID는 사용자가 정하게 두지 말고 서버에서 인증된 사용자와 연결합니다.
+스트림이 끝났다고 작업을 마친 것은 아닙니다. 한도에 걸리면 `max_iterations_exceeded`나 `timeout_exceeded`로 끝나므로 마지막 [`stopReason`](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-get-started.html)을 확인합니다. 실행 중 오류는 스트림을 읽는 도중 예외로 발생합니다.
+
+`allowedTools`를 생략하면 기본 제공 셸과 파일 도구까지 허용됩니다. 필요한 도구만 적고 반복 횟수와 시간 한도를 함께 설정합니다. 실행 역할, Gateway, 모델 접근 권한은 미리 준비해야 하며 사용량에 따라 요금이 발생합니다. 세션 ID는 사용자가 정하게 두지 말고 서버에서 인증된 사용자와 연결합니다. 대화를 저장하는 메모리는 기본으로 켜지므로 여러 사용자가 쓴다면 `invoke_harness`에 사용자별 `actorId`도 전달합니다. `allowedTools`는 모델의 도구 선택만 제한합니다. 셸 명령을 직접 실행하는 [`InvokeAgentRuntimeCommand`](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-tools.html)는 별도 API이므로 IAM 권한으로 막습니다.
 
 ### 기존 Bedrock Agents(Classic)를 만났을 때
 
@@ -224,7 +240,7 @@ bedrock_agent = boto3.client('bedrock-agent', region_name='us-east-1')
 # 미리 준비한 OpenSearch 인덱스를 사용하는 지식 베이스 생성
 knowledge_base = bedrock_agent.create_knowledge_base(
     name='product-docs',
-    roleArn='arn:aws:iam::123456789:role/BedrockKBRole',
+    roleArn='arn:aws:iam::123456789012:role/BedrockKBRole',
     knowledgeBaseConfiguration={
         'type': 'VECTOR',
         'vectorKnowledgeBaseConfiguration': {
