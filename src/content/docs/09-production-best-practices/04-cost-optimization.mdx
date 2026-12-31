@@ -81,21 +81,21 @@ function routeTask(task: string, contextSize: number): string {
     }
   }
 
-  return 'claude-sonnet-5-5' // 기본값
+  return 'claude-sonnet-5-6' // 기본값
 }
 
 function modelForComplexity(complexity: TaskComplexity): string {
   const models: Record<TaskComplexity, string> = {
     simple: 'claude-haiku-5-5',
-    standard: 'claude-sonnet-5-5',
-    complex: 'claude-opus-5-5'
+    standard: 'claude-sonnet-5-6',
+    complex: 'claude-opus-5-6'
   }
   return models[complexity]
 }
 ```
 
 <Aside type="tip" title="라우팅 규칙 측정">
-  라우팅 규칙을 정하기 전에 실제 작업 분포와 모델별 실패·재시도율을 측정하세요. 키워드 기반 분류는 실습용이며 복잡도를 보장하지 않습니다. 아래 모델 ID와 가격은 2026-10-23 공식 문서를 참고한 Claude API의 표준 요금 예시입니다. 실제 계산은 현재 계약과 공식 가격표에서 단가를 확인한 뒤 진행합니다. 다른 제공자·지역·서비스 티어에는 별도 요금이 적용됩니다.
+  라우팅 규칙을 정하기 전에 실제 작업 분포와 모델별 실패·재시도율을 측정하세요. 키워드 기반 분류는 실습용이며 복잡도를 보장하지 않습니다. 아래 모델 ID와 가격은 2026-12-31 공식 문서를 참고한 Claude API의 표준 요금 예시입니다. 실제 계산은 현재 계약과 공식 가격표에서 단가를 확인한 뒤 진행합니다. 다른 제공자·지역·서비스 티어에는 별도 요금이 적용됩니다.
 </Aside>
 
 ## KV-Cache 최적화
@@ -105,7 +105,7 @@ KV-cache(Key-Value Cache)는 반복되는 컨텍스트를 캐싱하여 API 비�
 ### 원리
 
 ```text
-예시: Claude Sonnet 5.5, 동일한 10,000 입력 토큰을 두 번 사용
+예시: Claude Sonnet 5.6, 동일한 10,000 입력 토큰을 두 번 사용
 일반 입력 단가: $2 / 1M tokens
 5분 캐시 쓰기: $2.50 / 1M tokens
 캐시 읽기:     $0.10 / 1M tokens
@@ -129,7 +129,7 @@ async function runWithCache(
   userMessage: string
 ): Promise<string> {
   const response = await client.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 4096,
     system: [
       {
@@ -152,7 +152,9 @@ async function runWithCache(
     cacheReadTokens: usage.cache_read_input_tokens
   })
 
-  return response.content[0].type === 'text' ? response.content[0].text : ''
+  // 첫 블록이 thinking일 수 있으므로 text 블록을 찾는다
+  const textBlock = response.content.find(block => block.type === 'text')
+  return textBlock?.type === 'text' ? textBlock.text : ''
 }
 ```
 
@@ -244,11 +246,11 @@ interface CostRecord {
   estimatedCost: number
 }
 
-// USD / 1M tokens, Claude API standard pricing, accessed 2026-10-23.
+// USD / 1M tokens, Claude API standard pricing, accessed 2026-12-31.
 const COST_PER_1M: Record<string, { input: number; output: number; cacheRead: number }> = {
   'claude-haiku-5-5':  { input: 0.10, output: 0.50, cacheRead: 0.01 },
-  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.10 },
-  'claude-opus-5-5':   { input: 4, output: 20, cacheRead: 0.20 },
+  'claude-sonnet-5-6': { input: 2, output: 10, cacheRead: 0.10 },
+  'claude-opus-5-6':   { input: 4, output: 20, cacheRead: 0.20 },
 }
 
 function calculateCost(record: Omit<CostRecord, 'estimatedCost'>): number {
@@ -281,21 +283,29 @@ name: Daily Cost Alert
 
 on:
   schedule:
-    - cron: '0 9 * * *'  # 매일 오전 9시
+    - cron: '0 0 * * *'  # UTC 기준 00:00 = 한국 시간 오전 9시
 
 jobs:
   check-cost:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Check daily spend
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
         run: |
           DAILY_COST=$(node scripts/get-daily-cost.js)
           BUDGET=50  # $50/일 예산
 
           if (( $(echo "$DAILY_COST > $BUDGET" | bc -l) )); then
-            echo "::warning::일일 비용 초과: $${DAILY_COST} (예산: $${BUDGET})"
+            echo "::warning::일일 비용 초과: \$${DAILY_COST} (예산: \$${BUDGET})"
             # Slack 알림 전송
-            curl -X POST $SLACK_WEBHOOK \
+            curl -X POST "$SLACK_WEBHOOK" \
               -d "{\"text\": \"AI 에이전트 일일 비용 경고: \$${DAILY_COST}\"}"
           fi
 ```

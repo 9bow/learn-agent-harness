@@ -104,7 +104,7 @@ async function analyzeUIBug(
   const base64Image = imageData.toString('base64')
 
   const response = await client.messages.create({
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     max_tokens: 2048,
     messages: [
       {
@@ -132,7 +132,9 @@ async function analyzeUIBug(
     ]
   })
 
-  const text = response.content[0].type === 'text' ? response.content[0].text : ''
+  // 첫 블록이 thinking일 수 있으므로 text 블록을 찾는다
+  const textBlock = response.content.find(block => block.type === 'text')
+  const text = textBlock?.type === 'text' ? textBlock.text : ''
   const [diagnosis, fixSuggestion] = text.split('\n2. ')
 
   return {
@@ -219,7 +221,9 @@ async function runCognitivePipeline(
 
 ```
 일반 텍스트 요청: ~500 input tokens
-동일 작업 + 스크린샷(1080p): ~2,500 input tokens (5배)
+1920×1080 스크린샷 추가분 (Claude API):
+  고해상도 지원 모델: ⌈1920/28⌉ × ⌈1080/28⌉ = 69 × 39 = 2,691 tokens
+  표준 해상도 모델:   1456×819로 축소되어 1,560 tokens
 
 → 이미지 압축 전처리 필수
 → 불필요한 UI 영역 크롭

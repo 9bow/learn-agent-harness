@@ -64,7 +64,7 @@ Pre-commit hooks는 에이전트가 커밋하기 전에 자동으로 실행되�
 ```yaml
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
+    rev: v6.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -78,15 +78,15 @@ repos:
         name: TypeScript Check
         entry: pnpm tsc --noEmit
         language: system
-        types: [ts, tsx]
+        types_or: [ts, tsx]
         pass_filenames: false
 
       # 테스트 실행 (변경된 파일 관련)
       - id: vitest-related
         name: Run Related Tests
-        entry: pnpm vitest run --reporter=verbose
+        entry: pnpm vitest related --run
         language: system
-        pass_filenames: false
+        types_or: [ts, tsx]  # 스테이징한 파일 이름을 인수로 전달
 
       # console.log 감지
       - id: no-console-log
@@ -123,19 +123,20 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v3
-        with:
-          version: 9
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -243,7 +244,7 @@ jobs:
 
       - name: Add agent label
         if: steps.check-agent.outputs.is_agent == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             await github.rest.issues.addLabels({
@@ -255,7 +256,7 @@ jobs:
 
       - name: Require additional review for agent PRs
         if: steps.check-agent.outputs.is_agent == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             await github.rest.pulls.requestReviewers({
@@ -288,16 +289,20 @@ async function handleCIFailure(
   agent: Agent,
   maxRetries: number = 3
 ): Promise<'fixed' | 'escalated'> {
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    const context = `CI 실패 (시도 ${attempt}/${maxRetries}):\n\n${failureLog}`
-    const result = await agent.run(context)
+  let currentLog = failureLog
 
-    if (await runCI()) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const context = `CI 실패 (시도 ${attempt}/${maxRetries}):\n\n${currentLog}`
+    await agent.run(context)
+
+    const ci = await runCI() // { passed: boolean; log: string }
+    if (ci.passed) {
       return 'fixed'
     }
+    currentLog = ci.log // 다음 시도에는 새 실패 로그를 전달
   }
 
-  await notifyHuman('에이전트가 CI를 3회 시도 후 실패. 수동 개입 필요.')
+  await notifyHuman(`에이전트가 CI를 ${maxRetries}회 시도 후 실패. 수동 개입 필요.`)
   return 'escalated'
 }
 ```
