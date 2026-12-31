@@ -44,6 +44,7 @@ export default defineConfig({
         },
       ],
       customCss: ['./src/styles/custom.css'],
+      components: { MarkdownContent: './src/components/MarkdownContent.astro' },
     }),
     react(),
   ],
