@@ -40,7 +40,7 @@ Crew  (크루)     — 에이전트 + 태스크의 조합 + 실행 프로세스
 
 ```python
 from crewai import Agent
-from crewai_tools import FileReadTool, CodeInterpreterTool
+from crewai_tools import E2BPythonTool, FileReadTool
 
 # 시니어 개발자 에이전트
 senior_developer = Agent(
@@ -51,7 +51,7 @@ senior_developer = Agent(
     클린 코드, 테스트 주도 개발, 코드 리뷰에 전문성을 가집니다.
     항상 동료 개발자의 코드 이해성을 최우선으로 생각합니다.
     """,
-    tools=[FileReadTool(), CodeInterpreterTool()],
+    tools=[FileReadTool(), E2BPythonTool()],
     verbose=True,
     allow_delegation=True,  # 다른 에이전트에게 위임 허용
 )
@@ -64,10 +64,12 @@ qa_engineer = Agent(
     당신은 품질에 집착하는 QA 전문가입니다.
     엣지 케이스, 경계값 테스트, 보안 취약점 발견에 탁월합니다.
     """,
-    tools=[FileReadTool(), CodeInterpreterTool()],
+    tools=[FileReadTool(), E2BPythonTool()],
     verbose=True,
 )
 ```
+
+`E2BPythonTool`은 외부 샌드박스에서 Python을 실행하므로 E2B 계정과 `E2B_API_KEY`, 추가 의존성이 필요합니다. 이전 예제에 자주 나오던 `CodeInterpreterTool`은 `crewai_tools`에서 제거됐고, `Agent`의 `allow_code_execution`도 더는 동작하지 않습니다. [CrewAI 에이전트 문서](https://docs.crewai.com/en/concepts/agents)에서 현재 지원하는 샌드박스 도구를 확인하세요.
 
 ### Task 정의
 
@@ -117,7 +119,7 @@ crew = Crew(
 )
 
 result = crew.kickoff(
-    inputs={"project_name": "AuthService", "deadline": "2026-04-01"}
+    inputs={"project_name": "AuthService", "deadline": "2027-03-31"}
 )
 print(result.raw)
 ```
@@ -170,7 +172,7 @@ const codeReviewAgent = new Agent({
   name: 'CodeReviewer',
   instructions: `당신은 시니어 코드 리뷰어입니다.
   보안, 성능, 가독성 관점에서 코드를 분석합니다.`,
-  model: 'anthropic/claude-sonnet-5.5',
+  model: 'anthropic/claude-sonnet-5.6',
   tools: { readFileTool },
 });
 ```

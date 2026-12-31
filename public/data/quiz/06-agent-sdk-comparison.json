@@ -61,15 +61,15 @@
   },
   {
     "id": "q6",
-    "question": "Amazon Bedrock Agents의 관리형 기능을 활용하는 예는?",
+    "question": "2026년 말 기준 AWS에서 새 에이전트를 시작하면서 루프까지 관리형으로 맡기려 할 때 알맞은 선택은?",
     "options": [
-      "오픈소스로 무료 사용 가능",
-      "가장 많은 오픈소스 LLM 지원",
-      "작업 그룹에 Lambda를 연결하고 지식 베이스에서 관련 문서를 검색한다",
-      "온프레미스 배포 전용"
+      "신규 고객을 받는 Bedrock Agents Classic에 작업 그룹을 만든다",
+      "AgentCore Gateway만 만들면 모델 호출 루프가 자동으로 생긴다",
+      "AgentCore harness에 모델과 지시, 도구, 한도를 설정한다",
+      "AgentCore Runtime에 코드 없이 모델 ID만 등록한다"
     ],
     "answer": 2,
-    "explanation": "연결할 함수와 지식 베이스를 준비하고 역할과 호출 권한을 설정해야 합니다. 직접 작성한 에이전트를 호스팅하는 AgentCore Runtime과 구분합니다."
+    "explanation": "AgentCore harness는 관리형 루프를 제공하고 Runtime은 직접 작성한 에이전트를 호스팅합니다. Gateway는 도구를 연결합니다. Bedrock Agents Classic은 2026-07-30부터 신규 고객을 받지 않습니다."
   },
   {
     "id": "q7",

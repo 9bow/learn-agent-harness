@@ -13,8 +13,8 @@ references:
     url: https://docs.langchain.com/oss/python/langgraph/overview
   - title: "LangGraph - Human in the loop"
     url: https://docs.langchain.com/oss/python/langgraph/interrupts
-  - title: "LangChain Blog - Agent Benchmarks"
-    url: https://blog.langchain.dev/
+  - title: "LangGraph - Persistence"
+    url: https://docs.langchain.com/oss/python/langgraph/persistence
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -129,7 +129,11 @@ async with AsyncSqliteSaver.from_conn_string("agent_state.db") as checkpointer:
 
     # 완료 후 같은 thread_id로 새 대화 입력
     result2 = await app.ainvoke(
-        {"messages": [HumanMessage("계속해주세요")]},
+        {
+            "messages": [HumanMessage("계속해주세요")],
+            "attempts": 0,   # 이전 실행의 값이 남아 있으므로 초기화
+            "result": None,
+        },
         config=config,
     )
 ```
